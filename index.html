@@ -1825,6 +1825,165 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+
+    /* =========================================================================
+       11. PEŁNOEKRANOWE PRZEBUDZENIE TRANSFORMACJI (AWAKENING OVERLAY)
+       ========================================================================= */
+    .awakening-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: radial-gradient(circle at center, var(--aw-bg, rgba(250, 204, 21, 0.25)) 0%, rgba(4, 7, 15, 0.96) 68%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .awakening-overlay.open {
+      display: flex;
+      animation: awFadeIn 0.35s ease;
+    }
+
+    @keyframes awFadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    .awakening-card {
+      position: relative;
+      width: 100%;
+      max-width: 500px;
+      background: linear-gradient(160deg, #131c31 0%, #090d16 70%);
+      border: 2px solid var(--aw-color, #facc15);
+      border-radius: 20px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 0 70px -10px var(--aw-glow, rgba(250, 204, 21, 0.85)), inset 0 0 40px -18px var(--aw-color, #facc15);
+      animation: awPopIn 0.55s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      overflow: hidden;
+    }
+
+    @keyframes awPopIn {
+      0% {
+        transform: scale(0.72);
+        opacity: 0;
+      }
+
+      65% {
+        transform: scale(1.03);
+        opacity: 1;
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .awakening-ring {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      background: var(--aw-bg, rgba(250, 204, 21, 0.18));
+      border: 3px solid var(--aw-color, #facc15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3.4rem;
+      box-shadow: 0 0 42px var(--aw-glow, rgba(250, 204, 21, 0.75));
+      animation: awPulse 1.4s infinite alternate;
+    }
+
+    .awakening-ring::after {
+      content: '';
+      position: absolute;
+      inset: -12px;
+      border-radius: 50%;
+      border: 2px solid var(--aw-secondary, #fde047);
+      opacity: 0.65;
+      animation: awShockwave 1.6s infinite ease-out;
+    }
+
+    @keyframes awPulse {
+      from {
+        transform: scale(0.96);
+        box-shadow: 0 0 28px var(--aw-glow);
+      }
+
+      to {
+        transform: scale(1.05);
+        box-shadow: 0 0 58px var(--aw-glow);
+      }
+    }
+
+    @keyframes awShockwave {
+      0% {
+        transform: scale(0.92);
+        opacity: 0.8;
+      }
+
+      100% {
+        transform: scale(1.45);
+        opacity: 0;
+      }
+    }
+
+    .awakening-title {
+      font-family: var(--font-display);
+      font-size: 1.75rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--aw-color, #facc15);
+      text-shadow: 0 0 24px var(--aw-glow, rgba(250, 204, 21, 0.75));
+      margin: 8px 0 6px;
+      line-height: 1.1;
+    }
+
+    .awakening-quote {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      font-style: italic;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .awakening-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .awakening-metric-box {
+      background: rgba(7, 11, 20, 0.85);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-family: var(--font-mono);
+    }
+
+    .awakening-metric-box span {
+      display: block;
+      font-size: 0.63rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .awakening-metric-box strong {
+      font-size: 0.92rem;
+      color: #fff;
+    }
   </style>
 
 </head>
@@ -7545,6 +7704,1848 @@
       { id: 'rs_climb', label: '🧗 Wspinaczka / Boulder', mult: 1.30, focus: 'STR' },
       { id: 'rs_skate', label: '🛼 Rolki / Łyżwy', mult: 1.08, focus: 'END' }
     ];
+    // =========================================================================
+    // 10I. HARDCORE BALANS RANG (KRZYWA XP RPG + NOWE BRAMY + PRZEBUDZENIE)
+    // =========================================================================
+    const HARDCORE_RANKS = {
+      base: {
+        quote: 'Każda legenda zaczyna się od fundamentów i pierwszego treningu.',
+        req: { STR: 0, AGI: 0, END: 0, CNS: 0, SPI: 0, minSkill: 0, minLogs: 0, minPl: 0 }
+      },
+      kaioken: {
+        desc: 'Pierwsze realne przełamanie granic. Wymaga regularności, bazy siłowej i skilla poz. 2.',
+        quote: 'Karmazynowa fala Ki rozrywa zmęczenie — Twoje ciało właśnie weszło na wyższe obroty!',
+        req: { STR: 10, AGI: 9, END: 8, CNS: 8, SPI: 8, minSkill: 2, minLogs: 8, minPl: 3500 }
+      },
+      ssj: {
+        desc: 'Legendarne przebudzenie. Wymaga tygodni żelaznej konsekwencji, 25 treningów, 7 500 PL i skilla poz. 4.',
+        quote: 'Złoty blask rozświetla niebo — spokój umysłu wykuty w dziesiątkach ciężkich sesji. Stałeś się Super Saiyanem!',
+        req: { STR: 20, AGI: 18, END: 16, CNS: 16, SPI: 16, minSkill: 4, minLogs: 25, minPl: 7500 }
+      },
+      ssj2: {
+        desc: 'Wyładowania elektryczne wokół złotej aury. Przekroczenie 12 000 PL, 60 sesji i zaawansowana kalistenika (poz. 6).',
+        quote: 'Powietrze drży od wyładowań Ki! Przekroczyłeś barierę, za którą zwykły wysiłek już nie wystarcza.',
+        req: { STR: 30, AGI: 28, END: 25, CNS: 25, SPI: 25, minSkill: 6, minLogs: 60, minPl: 12000 }
+      },
+      ssj3: {
+        desc: 'Potężna burza energii. 110 sesji, 18 000 PL i elitarna figura kalisteniczna poz. 7.',
+        quote: 'Ziemia drży pod naporem czystej mocy — to forma wykuta miesiącami bezkompromisowej pracy.',
+        req: { STR: 42, AGI: 38, END: 35, CNS: 35, SPI: 34, minSkill: 7, minLogs: 110, minPl: 18000 }
+      },
+      ssjg: {
+        desc: 'Boska szkarłatna Ki. 180 sesji, 26 000 PL i mistrzowska kontrola ciała (poz. 8).',
+        quote: 'Zero zbędnego napięcia, absolutna ekonomia ruchu — osiągnąłeś poziom Boskiej Ki!',
+        req: { STR: 54, AGI: 50, END: 46, CNS: 46, SPI: 45, minSkill: 8, minLogs: 180, minPl: 26000 }
+      },
+      ssjb: {
+        desc: 'Perfekcyjne opanowanie boskiej mocy i żelazny OUN. 260 sesji, 36 000 PL i skill poz. 9.',
+        quote: 'Lodowaty spokój umysłu połączony z niszczycielską siłą — pełna kontrola Super Saiyan Blue!',
+        req: { STR: 66, AGI: 62, END: 58, CNS: 58, SPI: 56, minSkill: 9, minLogs: 260, minPl: 36000 }
+      },
+      ui: {
+        desc: 'Absolutny szczyt. 365 treningów, 50 000 PL, mistrzostwo 5 statystyk i skill poz. 10.',
+        quote: 'Ciało reaguje zanim pojawi się myśl. Osiągnąłeś ostateczną formę: ULTRA INSTYNKT.',
+        req: { STR: 80, AGI: 80, END: 75, CNS: 80, SPI: 75, minSkill: 10, minLogs: 365, minPl: 50000 }
+      }
+    };
+
+    // Aktualizacja progów w istniejącej tablicy TRANSFORMATIONS
+    TRANSFORMATIONS.forEach(t => {
+      if (HARDCORE_RANKS[t.id]) {
+        if (HARDCORE_RANKS[t.id].desc) t.desc = HARDCORE_RANKS[t.id].desc;
+        t.quote = HARDCORE_RANKS[t.id].quote;
+        t.req = { ...HARDCORE_RANKS[t.id].req };
+      }
+    });
+
+    // Progresywna krzywa RPG: każdy kolejny poziom wymaga +20 XP więcej (100, 120, 140, ..., 500+)
+    function xpToProgressiveStat(totalXp, bonusLevels, detail) {
+      const safeXp = Math.max(0, Math.round(totalXp));
+      let lvl = 0;
+      let remaining = safeXp;
+      let needed = 100;
+      while (remaining >= needed) {
+        remaining -= needed;
+        lvl += 1;
+        needed = 100 + lvl * 20;
+      }
+      const simBonusLvl = Math.max(0, parseInt(bonusLevels, 10) || 0);
+      const finalLvl = lvl + simBonusLvl;
+      const pct = Math.min(100, Math.round((remaining / needed) * 100));
+      return {
+        totalXp: safeXp,
+        lvl: finalLvl,
+        xp: remaining,
+        xpNeeded: needed,
+        pct,
+        detail
+      };
+    }
+
+    function safeLogRewardForHardcore(log) {
+      if (typeof getLogReward === 'function') return getLogReward(log);
+      return {
+        pl: 45,
+        totalXp: 120,
+        xp: { STR: 30, AGI: 20, END: 30, CNS: 20, SPI: 20 }
+      };
+    }
+
+    // Przeliczanie 5 statystyk na krzywej RPG bez darmowych poziomów na start
+    computeCoreStats = function (st = state, customRecords = null, ballsCollectedCount = null) {
+      const r = customRecords || st.records;
+      const bw = Math.max(35, Number(r.bodyweight) || 75);
+      const sq = Math.max(0, Number(r.squat) || 0);
+      const bp = Math.max(0, Number(r.bench) || 0);
+      const dl = Math.max(0, Number(r.deadlift) || 0);
+      const ohp = Math.max(0, Number(r.ohp) || 0);
+      const wp = Math.max(0, Number(r.weightedPullups) || 0);
+      const wd = Math.max(0, Number(r.weightedDips) || 0);
+
+      const maxSkill = getMaxSkillLevel(st);
+      const totalSkills = getTotalSkillLevels(st);
+      const streak = computeActiveStreak(st);
+      const planExecutions = getTotalPlanExecutions(st);
+
+      const logsXp = st.logs.reduce((acc, l) => {
+        const rw = safeLogRewardForHardcore(l);
+        STAT_KEYS.forEach(k => { acc[k] += (rw.xp[k] || 0); });
+        return acc;
+      }, { STR: 0, AGI: 0, END: 0, CNS: 0, SPI: 0 });
+
+      const strFromLifts = Math.round(sq * 2.1 + bp * 2.6 + dl * 1.8 + ohp * 3.8 + wp * 9.5 + wd * 8.0);
+      const strFromSkills = totalSkills * 28;
+      const strTotalXp = strFromLifts + logsXp.STR + strFromSkills;
+
+      const relBarbell = (sq + bp + dl + ohp) / bw;
+      const relWeighted = (wp + wd) / bw;
+      const agiFromRel = Math.round(relBarbell * 85 + relWeighted * 420);
+      const agiFromSkills = totalSkills * 90 + maxSkill * 115;
+      const agiTotalXp = agiFromRel + agiFromSkills + logsXp.AGI;
+
+      const endFromStreak = streak * 70;
+      const endFromPlans = planExecutions * 55;
+      const endTotalXp = logsXp.END + endFromPlans + endFromStreak;
+
+      const ounQualityBonus = st.ounChecks.reduce((acc, c) => acc + Math.round((Number(c.score) || 70) * 0.55), 0);
+      const cnsFromOun = st.ounChecks.length * 115 + ounQualityBonus;
+      const cnsFromMastery = totalSkills * 60 + maxSkill * 75 + Math.round((wp + wd + ohp) * 1.5);
+      const cnsTotalXp = cnsFromOun + logsXp.CNS + cnsFromMastery;
+
+      const ballsCount = ballsCollectedCount !== null ? ballsCollectedCount : 0;
+      const spiFromPlans = planExecutions * 85 + st.customPlans.length * 90;
+      const spiFromBalls = ballsCount * 190 + (st.sagasCompleted || 0) * 750;
+      const spiFromStreak = streak * 95;
+      const spiTotalXp = logsXp.SPI + st.ounChecks.length * 55 + spiFromPlans + spiFromBalls + spiFromStreak;
+
+      return {
+        STR: xpToProgressiveStat(strTotalXp, st.simBonus?.STR, `1RM: +${strFromLifts} XP • Treningi: +${logsXp.STR} XP • Skille: +${strFromSkills} XP`),
+        AGI: xpToProgressiveStat(agiTotalXp, st.simBonus?.AGI, `Siła wzgl.: +${agiFromRel} XP • Skille: +${agiFromSkills} XP • Treningi: +${logsXp.AGI} XP`),
+        END: xpToProgressiveStat(endTotalXp, st.simBonus?.END, `Treningi: +${logsXp.END} XP • Plany: +${endFromPlans} XP • Passa: +${endFromStreak} XP`),
+        CNS: xpToProgressiveStat(cnsTotalXp, st.simBonus?.CNS, `OUN: +${cnsFromOun} XP • Treningi: +${logsXp.CNS} XP • Mistrzostwo: +${cnsFromMastery} XP`),
+        SPI: xpToProgressiveStat(spiTotalXp, st.simBonus?.SPI, `Treningi: +${logsXp.SPI} XP • Plany: +${spiFromPlans} XP • Kule/Passa: +${spiFromBalls + spiFromStreak} XP`),
+        maxSkill,
+        totalSkills,
+        streak,
+        planExecutions,
+        logsCount: st.logs.length
+      };
+    };
+
+    // Ocena wymagań transformacji z nowymi bramami (Sesje + Power Level)
+    evaluateTransformation = function (trans, statsObj) {
+      const checks = STAT_KEYS.map(k => {
+        const curr = statsObj[k].lvl;
+        const req = trans.req[k] || 0;
+        return { key: k, label: k, curr, req, met: curr >= req, diff: Math.max(0, req - curr), unit: 'LVL' };
+      });
+
+      const skillCurr = statsObj.maxSkill || 0;
+      const skillReq = trans.req.minSkill || 0;
+      checks.push({
+        key: 'SKILL', label: 'Skill', curr: skillCurr, req: skillReq,
+        met: skillCurr >= skillReq, diff: Math.max(0, skillReq - skillCurr), unit: 'poz.'
+      });
+
+      const logsReq = trans.req.minLogs || 0;
+      if (logsReq > 0) {
+        const logsCurr = statsObj.logsCount ?? state.logs.length;
+        checks.push({
+          key: 'LOGS', label: 'Treningi', curr: logsCurr, req: logsReq,
+          met: logsCurr >= logsReq, diff: Math.max(0, logsReq - logsCurr), unit: 'sesji'
+        });
+      }
+
+      const plReq = trans.req.minPl || 0;
+      if (plReq > 0) {
+        const plCurr = statsObj.plTotal ?? 0;
+        checks.push({
+          key: 'PL', label: 'Power Level', curr: plCurr, req: plReq,
+          met: plCurr >= plReq, diff: Math.max(0, plReq - plCurr), unit: 'PL'
+        });
+      }
+
+      const unlocked = checks.every(c => c.met);
+      const activeReqs = checks.filter(c => c.req > 0);
+      const pct = activeReqs.length === 0
+        ? 100
+        : Math.round((activeReqs.reduce((acc, c) => acc + Math.min(1, c.curr / c.req), 0) / activeReqs.length) * 100);
+
+      const missingList = checks.filter(c => !c.met).map(c => {
+        if (c.key === 'SKILL') return `Skill poz. ${c.req} (masz ${c.curr})`;
+        if (c.key === 'LOGS') return `${c.req} treningów (masz ${c.curr}, brakuje ${c.diff})`;
+        if (c.key === 'PL') return `${c.req.toLocaleString('pl-PL')} PL (brakuje ${c.diff.toLocaleString('pl-PL')})`;
+        return `${c.key} ${c.req} (masz ${c.curr})`;
+      });
+
+      return { unlocked, pct, checks, missingList };
+    };
+
+    // Pełna ewaluacja: najpierw Power Level, potem bramy Transformacji
+    getFullEvaluation = function (st = state, customRecords = null) {
+      const r = customRecords || st.records;
+      const bw = Math.max(35, Number(r.bodyweight) || 75);
+      const strengthPl =
+        (r.squat > 0 ? Math.round(r.squat * 5.8 + (r.squat / bw) * 520) : 0) +
+        (r.bench > 0 ? Math.round(r.bench * 6.8 + (r.bench / bw) * 560) : 0) +
+        (r.deadlift > 0 ? Math.round(r.deadlift * 5.2 + (r.deadlift / bw) * 500) : 0) +
+        (r.ohp > 0 ? Math.round(r.ohp * 8.5 + (r.ohp / bw) * 480) : 0) +
+        (r.weightedPullups > 0 ? Math.round(r.weightedPullups * 22 + ((bw + r.weightedPullups) / bw) * 410) : 0) +
+        (r.weightedDips > 0 ? Math.round(r.weightedDips * 17 + ((bw + r.weightedDips) / bw) * 350) : 0);
+
+      const sessionsPl = st.logs.reduce((acc, l) => acc + safeLogRewardForHardcore(l).pl, 0) + st.ounChecks.length * 35;
+
+      const prelimStats = computeCoreStats(st, customRecords, 0);
+      const skillsPl = prelimStats.totalSkills * 135 + prelimStats.maxSkill * 200;
+      prelimStats.plTotal = strengthPl + sessionsPl + skillsPl + (st.sagasCompleted || 0) * 1200;
+
+      // Krok 1: sprawdzenie Kul 1-6, potem finalny odczyt dla Kuli 7 (SSJ)
+      const prelimBalls = computeDragonBalls(st, prelimStats);
+      const balls1to6 = prelimBalls.slice(0, 6).filter(b => b.acquired).length;
+
+      const statsWith6 = computeCoreStats(st, customRecords, balls1to6);
+      statsWith6.plTotal = strengthPl + sessionsPl + skillsPl + balls1to6 * 240 + (st.sagasCompleted || 0) * 1200;
+      const balls = computeDragonBalls(st, statsWith6);
+      const collectedBalls = balls.filter(b => b.acquired).length;
+
+      const stats = computeCoreStats(st, customRecords, collectedBalls);
+      const ballsPl = collectedBalls * 240 + (st.sagasCompleted || 0) * 1200;
+      const totalPl = strengthPl + sessionsPl + skillsPl + ballsPl;
+      stats.plTotal = totalPl;
+
+      const transformations = TRANSFORMATIONS.map(t => ({ ...t, eval: evaluateTransformation(t, stats) }));
+      const unlockedIds = transformations.filter(t => t.eval.unlocked).map(t => t.id);
+      const highestUnlocked = transformations.filter(t => t.eval.unlocked).slice(-1)[0] || transformations[0];
+      const nextLocked = transformations.find(t => !t.eval.unlocked) || null;
+
+      return {
+        stats, balls, collectedBalls, transformations, unlockedIds, highestUnlocked, nextLocked,
+        pl: { total: totalPl, strengthPl, sessionsPl, skillsPl, ballsPl }
+      };
+    };
+
+    // Pełnoekranowy ekran Przebudzenia Transformacji
+    function triggerTransformationAwakening(trans, ev) {
+      let overlay = document.getElementById('awakeningOverlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'awakeningOverlay';
+        overlay.className = 'awakening-overlay';
+        overlay.onclick = (e) => { if (e.target === overlay) closeTransformationAwakening(); };
+        document.body.appendChild(overlay);
+      }
+
+      overlay.style.setProperty('--aw-color', trans.color);
+      overlay.style.setProperty('--aw-secondary', trans.secondary);
+      overlay.style.setProperty('--aw-glow', trans.glow);
+      overlay.style.setProperty('--aw-bg', trans.bg);
+
+      const evalData = ev || getFullEvaluation();
+      overlay.innerHTML = `
+        <div class="awakening-card">
+          <div class="awakening-ring">${trans.icon}</div>
+          <span class="badge badge-gold">⚡ PRZEBUDZENIE NOWEJ FORMY ⚡</span>
+          <h2 class="awakening-title">${esc(trans.name)}</h2>
+          <p class="awakening-quote">„${esc(trans.quote || trans.desc)}”</p>
+          <div class="awakening-metrics">
+            <div class="awakening-metric-box">
+              <span>POWER LEVEL</span>
+              <strong style="color:var(--scouter-neon);">${evalData.pl.total.toLocaleString('pl-PL')}</strong>
+            </div>
+            <div class="awakening-metric-box">
+              <span>TRENINGI</span>
+              <strong style="color:var(--orange-bright);">${state.logs.length}</strong>
+            </div>
+            <div class="awakening-metric-box">
+              <span>MAX SKILL</span>
+              <strong style="color:var(--gold);">POZ. ${evalData.stats.maxSkill}/10</strong>
+            </div>
+          </div>
+          <button type="button" class="btn btn-lg btn-orange" style="width:100%;" onclick="closeTransformationAwakening()">
+            🔥 PRZYJMIJ NOWĄ MOC (${esc(trans.short)})
+          </button>
+        </div>
+      `;
+      overlay.classList.add('open');
+    }
+
+    function closeTransformationAwakening() {
+      const overlay = document.getElementById('awakeningOverlay');
+      if (overlay) overlay.classList.remove('open');
+    }
+
+    checkNewTransformationUnlocks = function (silent = false) {
+      const ev = getFullEvaluation();
+      const prevSet = new Set(state.unlockedTransformations || ['base']);
+      const newlyUnlocked = ev.transformations.filter(t => t.eval.unlocked && !prevSet.has(t.id));
+
+      state.unlockedTransformations = ev.unlockedIds;
+      if (!ev.unlockedIds.includes(state.activeTransformationId)) {
+        state.activeTransformationId = ev.highestUnlocked.id;
+      }
+
+      if (newlyUnlocked.length > 0) {
+        const topNew = newlyUnlocked[newlyUnlocked.length - 1];
+        state.activeTransformationId = topNew.id;
+        saveState();
+        if (!silent) {
+          triggerTransformationAwakening(topNew, ev);
+          showToast(
+            `⚡ PRZEBUDZENIE: ${topNew.icon} ${topNew.name}! Aura została aktywowana!`,
+            'gold',
+            { label: 'Transformacje', onClick: () => switchTab('transformations') }
+          );
+        }
+      }
+      return ev;
+    };
+
+    // Aktualizacja pasków XP w HUD i Dashboardzie (xp / xpNeeded zamiast stałego /100)
+    const _origRenderHudHardcore = renderHud;
+    renderHud = function (ev) {
+      _origRenderHudHardcore(ev);
+      const grid = document.getElementById('coreStatsGrid');
+      if (!grid) return;
+      grid.innerHTML = STAT_KEYS.map(k => {
+        const meta = CORE_STATS_META[k];
+        const s = ev.stats[k];
+        const need = s.xpNeeded || 100;
+        const pct = typeof s.pct === 'number' ? s.pct : Math.min(100, Math.round((s.xp / need) * 100));
+        return `
+          <div class="core-stat-card" title="${esc(s.detail)}">
+            <div class="core-stat-top">
+              <span class="core-stat-code">${meta.icon} ${meta.code}</span>
+              <span class="core-stat-lvl" style="color:${meta.color};">LVL ${s.lvl}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%; background:${meta.color}; box-shadow:0 0 10px ${meta.color}66;"></div>
+            </div>
+            <div class="core-stat-bottom">
+              <span class="core-stat-label">${meta.label}</span>
+              <span class="core-stat-xp">${s.xp}/${need}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    const _origRenderDashboardHardcore = renderDashboard;
+    renderDashboard = function (ev) {
+      _origRenderDashboardHardcore(ev);
+      const box = document.getElementById('dashboardStatsBreakdown');
+      if (!box) return;
+      box.innerHTML = STAT_KEYS.map(k => {
+        const meta = CORE_STATS_META[k];
+        const s = ev.stats[k];
+        const need = s.xpNeeded || 100;
+        return `
+          <div class="card-deep" style="padding:10px 12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+              <strong style="font-size:0.84rem; color:#fff;">${meta.icon} ${meta.code} — ${meta.label}</strong>
+              <span style="font-family:var(--font-mono); font-size:0.8rem; font-weight:800; color:${meta.color};">LVL ${s.lvl} (${s.xp}/${need} XP)</span>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${esc(s.detail)}</div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    // Wyświetlanie nowych bram (Treningi + Power Level) na kartach Transformacji
+    renderTransformations = function (ev) {
+      document.getElementById('transUnlockedCountBadge').textContent =
+        `ODBLOKOWANE: ${ev.unlockedIds.length} / ${TRANSFORMATIONS.length}`;
+
+      STAT_KEYS.forEach(k => {
+        const el = document.getElementById(`simVal${k}`);
+        if (el) el.textContent = `+${state.simBonus[k] || 0}`;
+      });
+
+      document.getElementById('transformationsGrid').innerHTML = ev.transformations.map(t => {
+        const isUnlocked = t.eval.unlocked;
+        const isActive = state.activeTransformationId === t.id && isUnlocked;
+
+        const checklistHtml = t.eval.checks.map(c => {
+          let text = '';
+          let fullRow = false;
+          if (c.key === 'SKILL') {
+            fullRow = true;
+            text = c.met
+              ? `✅ Skill: poz. ${c.curr} / ${c.req}`
+              : `❌ Skill: poz. ${c.curr} / ${c.req} (brakuje ${c.diff} poz.)`;
+          } else if (c.key === 'LOGS') {
+            text = c.met
+              ? `✅ Sesje: ${c.curr} / ${c.req}`
+              : `❌ Sesje: ${c.curr} / ${c.req} (brakuje ${c.diff})`;
+          } else if (c.key === 'PL') {
+            fullRow = true;
+            text = c.met
+              ? `✅ Power Level: ${c.curr.toLocaleString('pl-PL')} / ${c.req.toLocaleString('pl-PL')}`
+              : `❌ Power Level: ${c.curr.toLocaleString('pl-PL')} / ${c.req.toLocaleString('pl-PL')}`;
+          } else {
+            text = c.met
+              ? `✅ ${c.key}: ${c.curr} / ${c.req}`
+              : `❌ ${c.key}: ${c.curr} / ${c.req} (-${c.diff} LVL)`;
+          }
+          return `<div class="req-item ${c.met ? 'met' : 'miss'} ${fullRow ? 'full-row' : ''}"><span>${text}</span></div>`;
+        }).join('');
+
+        return `
+          <article class="transform-card ${isUnlocked ? 'unlocked' : 'locked'} ${isActive ? 'active-aura' : ''}" style="--card-aura:${t.color}; --card-glow:${t.glow};">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:44px; height:44px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; background:${t.bg}; border:1.5px solid ${t.color};">
+                    ${t.icon}
+                  </div>
+                  <div>
+                    <h3 style="font-family:var(--font-display); font-size:1.08rem; color:${isUnlocked ? t.color : '#fff'};">${esc(t.name)}</h3>
+                    <div style="font-size:0.76rem; color:var(--text-muted);">${esc(t.desc)}</div>
+                  </div>
+                </div>
+                <span class="badge ${isUnlocked ? 'badge-green' : 'badge-red'}">${isUnlocked ? '✅ ODBLOKOWANA' : '🔒 ZABLOKOWANA'}</span>
+              </div>
+
+              ${!isUnlocked ? `
+                <div style="margin-bottom:10px;">
+                  <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:0.72rem; margin-bottom:4px;">
+                    <span style="color:var(--text-muted);">Postęp do odblokowania</span>
+                    <strong style="color:${t.color};">${t.eval.pct}%</strong>
+                  </div>
+                  <div class="progress-track" style="height:7px;">
+                    <div class="progress-fill" style="width:${t.eval.pct}%; background:linear-gradient(90deg, ${t.color}, ${t.secondary});"></div>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="req-checklist">${checklistHtml}</div>
+            </div>
+
+            ${isUnlocked ? `
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn ${isActive ? 'btn-green' : 'btn-orange'}" style="flex:1;" onclick="activateTransformationAura('${t.id}')">
+                  ${isActive ? '⚡ Aktywna aura w Scouter HUD' : `✨ Aktywuj aurę (${t.short})`}
+                </button>
+                ${t.id !== 'base' ? `<button type="button" class="btn btn-sm btn-gold" title="Odtwórz ekran przebudzenia" onclick="triggerTransformationAwakening(TRANSFORMATIONS.find(x => x.id === '${t.id}'))">⚡</button>` : ''}
+              </div>
+            ` : `
+              <div class="missing-summary-box">
+                <strong>Brakuje do odblokowania:</strong> ${t.eval.missingList.join(' • ')}
+              </div>
+            `}
+          </article>
+        `;
+      }).join('');
+    };
+
+    // Aktualizacja znaczników rang (Kaioken=2, SSJ=4, SSJ2=6...) na liście poziomów w Skille Kalisteniczne
+    const _origRenderSkillsHardcore = renderSkills;
+    renderSkills = function (ev) {
+      _origRenderSkillsHardcore(ev);
+      const gateByLvl = {};
+      TRANSFORMATIONS.forEach(t => { if (t.req.minSkill > 0) gateByLvl[t.req.minSkill] = t.short; });
+      document.querySelectorAll('#skillsGrid .stage-btn').forEach(btn => {
+        const num = parseInt(btn.querySelector('.stage-num')?.textContent, 10);
+        const existingBadge = btn.querySelector('.badge');
+        const newTag = gateByLvl[num];
+        if (newTag) {
+          if (existingBadge) existingBadge.textContent = newTag;
+          else {
+            const sp = document.createElement('span');
+            sp.className = `badge ${btn.classList.contains('done') ? 'badge-gold' : 'badge-purple'}`;
+            sp.style.fontSize = '0.61rem';
+            sp.textContent = newTag;
+            btn.appendChild(sp);
+          }
+        } else if (existingBadge) {
+          existingBadge.remove();
+        }
+      });
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkNewTransformationUnlocks(true);
+      renderAll();
+    });
+    // =========================================================================
+    // 10J. ŚCISŁE WYMAGANIA SKILLI (LICZĄ SIĘ TYLKO SKILLE NA WYMAGANYM POZIOMIE)
+    // =========================================================================
+    const STRICT_SKILL_GATES = {
+      base: { minSkill: 0, minSkillCount: 0, allowedTrees: null },
+      kaioken: { minSkill: 2, minSkillCount: 1, allowedTrees: null },
+      ssj: { minSkill: 4, minSkillCount: 2, allowedTrees: null },
+      ssj2: { minSkill: 6, minSkillCount: 2, allowedTrees: null },
+      ssj3: { minSkill: 7, minSkillCount: 3, allowedTrees: null },
+      ssjg: { minSkill: 8, minSkillCount: 3, allowedTrees: null },
+      ssjb: { minSkill: 9, minSkillCount: 4, allowedTrees: null },
+      ui: { minSkill: 10, minSkillCount: 5, allowedTrees: null }
+    };
+
+    TRANSFORMATIONS.forEach(t => {
+      const cfg = STRICT_SKILL_GATES[t.id];
+      if (!cfg) return;
+      t.req.minSkill = cfg.minSkill;
+      t.req.minSkillCount = cfg.minSkillCount;
+      t.req.allowedTrees = cfg.allowedTrees;
+    });
+
+    function cleanSkillTreeName(name) {
+      return String(name || '').replace(/^\d+\.\s*/, '');
+    }
+
+    function getQualifiedSkillsForRank(trans, skillLevelsObj) {
+      const levels = skillLevelsObj || state.skillLevels || {};
+      const reqLvl = trans?.req?.minSkill || 0;
+      const reqCount = trans?.req?.minSkillCount || (reqLvl > 0 ? 1 : 0);
+      const allowed = Array.isArray(trans?.req?.allowedTrees) && trans.req.allowedTrees.length
+        ? new Set(trans.req.allowedTrees)
+        : null;
+
+      if (reqLvl <= 0 || reqCount <= 0) {
+        return { reqLvl: 0, reqCount: 0, qualified: [], count: 0, met: true, diff: 0 };
+      }
+
+      const qualified = SKILL_TREES
+        .filter(tree => !allowed || allowed.has(tree.id))
+        .map(tree => ({
+          id: tree.id,
+          name: cleanSkillTreeName(tree.name),
+          lvl: parseInt(levels[tree.id], 10) || 0
+        }))
+        .filter(item => item.lvl >= reqLvl);
+
+      return {
+        reqLvl,
+        reqCount,
+        qualified,
+        count: qualified.length,
+        met: qualified.length >= reqCount,
+        diff: Math.max(0, reqCount - qualified.length)
+      };
+    }
+
+    const _origComputeCoreStatsSkillGate = computeCoreStats;
+    computeCoreStats = function (st = state, customRecords = null, ballsCollectedCount = null) {
+      const res = _origComputeCoreStatsSkillGate(st, customRecords, ballsCollectedCount);
+      res.skillLevels = st.skillLevels || {};
+      return res;
+    };
+
+    evaluateTransformation = function (trans, statsObj) {
+      const checks = STAT_KEYS.map(k => {
+        const curr = statsObj[k].lvl;
+        const req = trans.req[k] || 0;
+        return { key: k, label: k, curr, req, met: curr >= req, diff: Math.max(0, req - curr), unit: 'LVL' };
+      });
+
+      const sq = getQualifiedSkillsForRank(trans, statsObj.skillLevels || state.skillLevels);
+      checks.push({
+        key: 'SKILL',
+        label: 'Skille',
+        curr: sq.count,
+        req: sq.reqCount,
+        reqLvl: sq.reqLvl,
+        qualifiedNames: sq.qualified.map(q => `${q.name} (${q.lvl})`),
+        met: sq.met,
+        diff: sq.diff,
+        unit: 'skilli'
+      });
+
+      const logsReq = trans.req.minLogs || 0;
+      if (logsReq > 0) {
+        const logsCurr = statsObj.logsCount ?? state.logs.length;
+        checks.push({
+          key: 'LOGS', label: 'Treningi', curr: logsCurr, req: logsReq,
+          met: logsCurr >= logsReq, diff: Math.max(0, logsReq - logsCurr), unit: 'sesji'
+        });
+      }
+
+      const plReq = trans.req.minPl || 0;
+      if (plReq > 0) {
+        const plCurr = statsObj.plTotal ?? 0;
+        checks.push({
+          key: 'PL', label: 'Power Level', curr: plCurr, req: plReq,
+          met: plCurr >= plReq, diff: Math.max(0, plReq - plCurr), unit: 'PL'
+        });
+      }
+
+      const unlocked = checks.every(c => c.met);
+      const activeReqs = checks.filter(c => c.req > 0);
+      const pct = activeReqs.length === 0
+        ? 100
+        : Math.round((activeReqs.reduce((acc, c) => acc + Math.min(1, c.curr / c.req), 0) / activeReqs.length) * 100);
+
+      const missingList = checks.filter(c => !c.met).map(c => {
+        if (c.key === 'SKILL') {
+          const word = c.req === 1 ? 'skill' : c.req <= 4 ? 'skille' : 'skilli';
+          return `${c.req} ${word} na poz. ${c.reqLvl}+ (masz ${c.curr})`;
+        }
+        if (c.key === 'LOGS') return `${c.req} treningów (masz ${c.curr}, brakuje ${c.diff})`;
+        if (c.key === 'PL') return `${c.req.toLocaleString('pl-PL')} PL (brakuje ${c.diff.toLocaleString('pl-PL')})`;
+        return `${c.key} ${c.req} (masz ${c.curr})`;
+      });
+
+      return { unlocked, pct, checks, missingList };
+    };
+
+    renderTransformations = function (ev) {
+      document.getElementById('transUnlockedCountBadge').textContent =
+        `ODBLOKOWANE: ${ev.unlockedIds.length} / ${TRANSFORMATIONS.length}`;
+
+      STAT_KEYS.forEach(k => {
+        const el = document.getElementById(`simVal${k}`);
+        if (el) el.textContent = `+${state.simBonus[k] || 0}`;
+      });
+
+      document.getElementById('transformationsGrid').innerHTML = ev.transformations.map(t => {
+        const isUnlocked = t.eval.unlocked;
+        const isActive = state.activeTransformationId === t.id && isUnlocked;
+
+        const checklistHtml = t.eval.checks.map(c => {
+          let text = '';
+          let fullRow = false;
+          if (c.key === 'SKILL') {
+            fullRow = true;
+            if (c.req === 0) {
+              text = '✅ Skille: brak wymogu';
+            } else {
+              const names = c.qualifiedNames && c.qualifiedNames.length ? ` — ${c.qualifiedNames.join(', ')}` : '';
+              text = c.met
+                ? `✅ Skille (poz. ${c.reqLvl}+): ${c.curr} / ${c.req}${names}`
+                : `❌ Skille (poz. ${c.reqLvl}+): ${c.curr} / ${c.req}${names} (brakuje ${c.diff})`;
+            }
+          } else if (c.key === 'LOGS') {
+            text = c.met
+              ? `✅ Sesje: ${c.curr} / ${c.req}`
+              : `❌ Sesje: ${c.curr} / ${c.req} (brakuje ${c.diff})`;
+          } else if (c.key === 'PL') {
+            fullRow = true;
+            text = c.met
+              ? `✅ Power Level: ${c.curr.toLocaleString('pl-PL')} / ${c.req.toLocaleString('pl-PL')}`
+              : `❌ Power Level: ${c.curr.toLocaleString('pl-PL')} / ${c.req.toLocaleString('pl-PL')}`;
+          } else {
+            text = c.met
+              ? `✅ ${c.key}: ${c.curr} / ${c.req}`
+              : `❌ ${c.key}: ${c.curr} / ${c.req} (-${c.diff} LVL)`;
+          }
+          return `<div class="req-item ${c.met ? 'met' : 'miss'} ${fullRow ? 'full-row' : ''}"><span>${esc(text)}</span></div>`;
+        }).join('');
+
+        return `
+          <article class="transform-card ${isUnlocked ? 'unlocked' : 'locked'} ${isActive ? 'active-aura' : ''}" style="--card-aura:${t.color}; --card-glow:${t.glow};">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:44px; height:44px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; background:${t.bg}; border:1.5px solid ${t.color};">
+                    ${t.icon}
+                  </div>
+                  <div>
+                    <h3 style="font-family:var(--font-display); font-size:1.08rem; color:${isUnlocked ? t.color : '#fff'};">${esc(t.name)}</h3>
+                    <div style="font-size:0.76rem; color:var(--text-muted);">${esc(t.desc)}</div>
+                  </div>
+                </div>
+                <span class="badge ${isUnlocked ? 'badge-green' : 'badge-red'}">${isUnlocked ? '✅ ODBLOKOWANA' : '🔒 ZABLOKOWANA'}</span>
+              </div>
+
+              ${!isUnlocked ? `
+                <div style="margin-bottom:10px;">
+                  <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:0.72rem; margin-bottom:4px;">
+                    <span style="color:var(--text-muted);">Postęp do odblokowania</span>
+                    <strong style="color:${t.color};">${t.eval.pct}%</strong>
+                  </div>
+                  <div class="progress-track" style="height:7px;">
+                    <div class="progress-fill" style="width:${t.eval.pct}%; background:linear-gradient(90deg, ${t.color}, ${t.secondary});"></div>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="req-checklist">${checklistHtml}</div>
+            </div>
+
+            ${isUnlocked ? `
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn ${isActive ? 'btn-green' : 'btn-orange'}" style="flex:1;" onclick="activateTransformationAura('${t.id}')">
+                  ${isActive ? '⚡ Aktywna aura w Scouter HUD' : `✨ Aktywuj aurę (${t.short})`}
+                </button>
+                ${t.id !== 'base' ? `<button type="button" class="btn btn-sm btn-gold" title="Odtwórz ekran przebudzenia" onclick="triggerTransformationAwakening(TRANSFORMATIONS.find(x => x.id === '${t.id}'))">⚡</button>` : ''}
+              </div>
+            ` : `
+              <div class="missing-summary-box">
+                <strong>Brakuje do odblokowania:</strong> ${t.eval.missingList.join(' • ')}
+              </div>
+            `}
+          </article>
+        `;
+      }).join('');
+    };
+
+    // Aktualizacja pigułki w Scouter HUD
+    const _origRenderHudSkillGate = renderHud;
+    renderHud = function (ev) {
+      _origRenderHudSkillGate(ev);
+      const pill = document.getElementById('hudMaxSkillPill');
+      if (!pill) return;
+      if (ev.nextLocked && ev.nextLocked.req.minSkill > 0) {
+        const sq = getQualifiedSkillsForRank(ev.nextLocked, ev.stats.skillLevels);
+        pill.textContent = `SKILLE POZ. ${sq.reqLvl}+: ${sq.count}/${sq.reqCount}`;
+      } else {
+        const uiGate = getQualifiedSkillsForRank(TRANSFORMATIONS[TRANSFORMATIONS.length - 1], ev.stats.skillLevels);
+        pill.textContent = `SKILLE POZ. 10: ${uiGate.count}/8`;
+      }
+    };
+
+    // Aktualizacja banera bram w zakładce Skille Kalisteniczne
+    const _origRenderSkillsSkillGate = renderSkills;
+    renderSkills = function (ev) {
+      _origRenderSkillsSkillGate(ev);
+      const summary = document.getElementById('skillsGateSummary');
+      if (!summary) return;
+      const gates = TRANSFORMATIONS.filter(t => t.req.minSkill > 0).map(t => {
+        const sq = getQualifiedSkillsForRank(t, ev.stats.skillLevels);
+        return `<span class="badge ${sq.met ? 'badge-green' : 'badge-red'}" style="margin:2px;">${sq.met ? '✅' : '🔒'} ${t.short} (poz. ${sq.reqLvl}+): ${sq.count}/${sq.reqCount}</span>`;
+      }).join('');
+      summary.innerHTML =
+        `<div style="margin-bottom:4px; color:var(--text-muted);">Zaliczone drzewka na wymaganym poziomie dla każdej transformacji:</div><div style="display:flex; flex-wrap:wrap; gap:4px;">${gates}</div>`;
+    };
+
+    // Aktualizacja legendy na wykresie Radar w zakładce Wykresy
+    if (typeof renderRadarChart === 'function') {
+      const _origRenderRadarSkillGate = renderRadarChart;
+      renderRadarChart = function (ev) {
+        _origRenderRadarSkillGate(ev);
+        const legend = document.getElementById('chartRadarLegend');
+        if (!legend) return;
+        const target = ev.nextLocked || TRANSFORMATIONS[TRANSFORMATIONS.length - 1];
+        const sq = getQualifiedSkillsForRank(target, ev.stats.skillLevels);
+        legend.innerHTML = `
+          <span><strong style="color:#4ade80;">■</strong> Twoje statystyki &nbsp; <strong style="color:${target.color};">┈</strong> Próg ${esc(target.short)}</span>
+          <span style="color:${sq.met ? '#86efac' : '#fca5a5'};">Skille poz. ${sq.reqLvl}+: ${sq.count}/${sq.reqCount}</span>
+        `;
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkNewTransformationUnlocks(true);
+      renderAll();
+    });
+    // =========================================================================
+    // 10K. KONFIGURATOR DYSTANSU SPRINTU + ZAKŁADKA PR SPRINT 100M
+    // =========================================================================
+    const SPRINT_DISTANCES = [30, 50, 60, 100, 200, 400];
+    let activeStrengthSubtab = 'lifts';
+
+    function restoreSprintDataFromStorage() {
+      if (!state || !state.records) return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed?.records && typeof parsed.records.sprint100m === 'number' && !state.records.sprint100m) {
+          state.records.sprint100m = Math.max(0, Number(parsed.records.sprint100m) || 0);
+        }
+        if (Array.isArray(parsed?.sprintHistory) && (!Array.isArray(state.sprintHistory) || !state.sprintHistory.length)) {
+          state.sprintHistory = parsed.sprintHistory;
+        }
+      } catch (_) { }
+      if (typeof state.records.sprint100m !== 'number') state.records.sprint100m = 0;
+      if (!Array.isArray(state.sprintHistory)) state.sprintHistory = [];
+    }
+
+    function getSprint100mBonus(timeSec) {
+      const t = Number(timeSec) || 0;
+      if (t <= 0) return { pl: 0, agiXp: 0, cnsXp: 0, kmh: 0, tier: 'Brak rekordu', tierBadge: 'badge-purple' };
+      const clamped = Math.max(9.5, Math.min(25, t));
+      const kmh = 360 / clamped;
+      const perf = Math.max(0.5, 20 - clamped);
+      const pl = Math.round(Math.pow(perf, 1.85) * 14 + 80);
+      const agiXp = Math.round(Math.pow(perf, 1.75) * 12 + 60);
+      const cnsXp = Math.round(Math.pow(perf, 1.65) * 6 + 30);
+
+      let tier = 'Rekreacyjny';
+      let tierBadge = 'badge-cyan';
+      if (clamped < 11.0) { tier = '🌌 Ponaddźwiękowy (Elita)'; tierBadge = 'badge-silver'; }
+      else if (clamped < 11.8) { tier = '⚡ Poziom Super Saiyan'; tierBadge = 'badge-gold'; }
+      else if (clamped < 12.6) { tier = '🔥 Szybki Wojownik'; tierBadge = 'badge-orange'; }
+      else if (clamped < 13.8) { tier = '🟢 Solidna Dynamika'; tierBadge = 'badge-green'; }
+
+      return { pl, agiXp, cnsXp, kmh, tier, tierBadge };
+    }
+
+    function isSprintModeActive() {
+      const presetId = document.getElementById('manualActivityPreset')?.value;
+      return presetId === 'run' && Array.isArray(selectedExerciseIds) && selectedExerciseIds.includes('ru_sprint');
+    }
+
+    // 1. Wstrzyknięcie panelu wyboru dystansu sprintu w Dzienniku
+    function ensureSprintJournalUI() {
+      if (document.getElementById('manualSprintBox')) return;
+      const volWrap = document.getElementById('manualVolumeWrap');
+      if (!volWrap) return;
+
+      const box = document.createElement('div');
+      box.id = 'manualSprintBox';
+      box.className = 'card-deep';
+      box.style.cssText = 'display:none; margin-bottom:10px; border-color:rgba(250, 204, 21, 0.55); background:linear-gradient(180deg, rgba(250,204,21,0.08), var(--bg-card-deep));';
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <label class="form-label" style="margin:0; color:var(--gold);">🚀 2. Dystans Sprintu &amp; Serie</label>
+          <span id="manualSprintTotalBadge" class="badge badge-gold">5 × 100 m (500 m)</span>
+        </div>
+
+        <div style="margin-bottom:9px;">
+          <div style="font-family:var(--font-mono); font-size:0.66rem; color:var(--text-muted); margin-bottom:5px; text-transform:uppercase;">Wybierz dystans odcinka:</div>
+          <div id="manualSprintDistBtns" style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${SPRINT_DISTANCES.map(d => `
+              <button type="button" class="btn btn-xs ${d === 100 ? 'btn-orange' : ''}" data-sprint-dist="${d}" onclick="setManualSprintDist(${d})">${d} m</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="row-3" style="margin-bottom:8px;">
+          <div>
+            <label class="form-label" for="manualSprintDist">Dystans (m) *</label>
+            <input id="manualSprintDist" class="input" type="number" min="10" max="1000" step="5" value="100" oninput="onManualSprintInputChange()" />
+          </div>
+          <div>
+            <label class="form-label" for="manualSprintReps">Ilość biegów *</label>
+            <input id="manualSprintReps" class="input" type="number" min="1" max="40" step="1" value="5" oninput="onManualSprintInputChange()" />
+          </div>
+          <div>
+            <label class="form-label" for="manualSprintTime">Najlepszy czas (s)</label>
+            <input id="manualSprintTime" class="input" type="number" min="2" max="180" step="0.01" placeholder="np. 12.40" oninput="onManualSprintInputChange()" />
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;">
+          ${[1, 3, 5, 6, 8, 10].map(r => `
+            <button type="button" class="btn btn-xs" onclick="setManualSprintReps(${r})">${r}× bieg</button>
+          `).join('')}
+        </div>
+
+        <div id="manualSprintTimeHint" style="font-family:var(--font-mono); font-size:0.73rem; color:var(--text-muted); margin-bottom:6px;"></div>
+
+        <label id="manualSprintAutoPrWrap" class="checkbox-row" style="margin-bottom:0; display:none;">
+          <input id="manualSprintAutoPr" type="checkbox" checked />
+          <span>🏆 Automatycznie zaktualizuj rekord PR na 100m, jeśli ten czas jest szybszy</span>
+        </label>
+      `;
+
+      volWrap.insertAdjacentElement('afterend', box);
+    }
+
+    function setManualSprintDist(dist) {
+      const inp = document.getElementById('manualSprintDist');
+      if (inp) inp.value = dist;
+      onManualSprintInputChange();
+    }
+
+    function setManualSprintReps(reps) {
+      const inp = document.getElementById('manualSprintReps');
+      if (inp) inp.value = reps;
+      onManualSprintInputChange();
+    }
+
+    function onManualSprintInputChange() {
+      const dist = Math.max(10, parseInt(document.getElementById('manualSprintDist')?.value, 10) || 100);
+      const reps = Math.max(1, parseInt(document.getElementById('manualSprintReps')?.value, 10) || 1);
+      const timeVal = parseFloat(document.getElementById('manualSprintTime')?.value) || 0;
+
+      document.querySelectorAll('#manualSprintDistBtns [data-sprint-dist]').forEach(btn => {
+        btn.classList.toggle('btn-orange', Number(btn.dataset.sprintDist) === dist);
+      });
+
+      const badge = document.getElementById('manualSprintTotalBadge');
+      if (badge) badge.textContent = `${reps} × ${dist} m (${reps * dist} m)`;
+
+      const hint = document.getElementById('manualSprintTimeHint');
+      const autoPrWrap = document.getElementById('manualSprintAutoPrWrap');
+      const currentPr = Number(state?.records?.sprint100m) || 0;
+
+      if (autoPrWrap) autoPrWrap.style.display = (dist === 100 && timeVal > 0) ? 'flex' : 'none';
+
+      if (hint) {
+        if (timeVal > 0) {
+          const kmh = ((dist / timeVal) * 3.6).toFixed(1);
+          const isNew100Pr = dist === 100 && (currentPr <= 0 || timeVal < currentPr);
+          hint.innerHTML = isNew100Pr
+            ? `<span style="color:var(--gold); font-weight:800;">🏆 Śr. prędkość: ${kmh} km/h — NOWY REKORD PR 100m!</span>`
+            : `⚡ Śr. prędkość: <strong style="color:var(--cyan);">${kmh} km/h</strong>${dist === 100 && currentPr > 0 ? ` • Obecny PR 100m: ${currentPr.toFixed(2)} s` : ''}`;
+        } else {
+          hint.textContent = dist === 100 && currentPr > 0
+            ? `Obecny PR 100m: ${currentPr.toFixed(2)} s — wpisz czas w sekundach, aby porównać i pobić rekord.`
+            : 'Opcjonalnie wpisz czas najlepszego odcinka w sekundach, aby dostać bonus prędkości.';
+        }
+      }
+
+      if (typeof syncAutoSessionName === 'function') syncAutoSessionName();
+      if (typeof updateManualRewardPreview === 'function') updateManualRewardPreview();
+    }
+
+    // 2. Wstrzyknięcie pod-zakładek w zakładce Siła & PR (Siła & 1RM | Sprint 100m PR)
+    function ensureStrengthSprintSubtabsUI() {
+      const tab = document.getElementById('tab-strength');
+      if (!tab || document.getElementById('strengthSubtabsBar')) return;
+
+      const existingChildren = Array.from(tab.children);
+      const bar = document.createElement('div');
+      bar.id = 'strengthSubtabsBar';
+      bar.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;';
+      bar.innerHTML = `
+        <button type="button" class="nav-tab active" data-strength-sub="lifts" onclick="switchStrengthSubtab('lifts')">🏋️ Siła &amp; 1RM</button>
+        <button type="button" class="nav-tab" data-strength-sub="sprint" onclick="switchStrengthSubtab('sprint')">⚡ Sprint 100m (PR)</button>
+      `;
+
+      const liftsWrap = document.createElement('div');
+      liftsWrap.id = 'strengthSubtabLifts';
+      existingChildren.forEach(ch => liftsWrap.appendChild(ch));
+
+      const sprintWrap = document.createElement('div');
+      sprintWrap.id = 'strengthSubtabSprint';
+      sprintWrap.style.display = 'none';
+      sprintWrap.innerHTML = `
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card" style="border-color:rgba(250, 204, 21, 0.55);">
+            <div class="card-header">
+              <div>
+                <div class="card-title">⚡ Rekord PR — Sprint 100m</div>
+                <div class="card-sub">Szybkość maksymalna bezpośrednio zasila <strong>AGI</strong>, <strong>CNS</strong> oraz <strong>Power Level</strong>.</div>
+              </div>
+              <span id="sprintPrTierBadge" class="badge badge-gold">SPRINT 100M</span>
+            </div>
+
+            <div class="card-deep" style="margin-bottom:14px; border-color:rgba(250, 204, 21, 0.4); background:linear-gradient(135deg, rgba(250, 204, 21, 0.1), var(--bg-card-deep));">
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px; flex-wrap:wrap;">
+                <div>
+                  <div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--gold); font-weight:800;">AKTUALNY REKORD 100M</div>
+                  <div id="sprintPrBigTime" style="font-family:var(--font-mono); font-size:2.3rem; font-weight:900; color:#fff; line-height:1.1; margin-top:3px;">--.-- s</div>
+                </div>
+                <div style="text-align:right; font-family:var(--font-mono); font-size:0.78rem;">
+                  <div id="sprintPrKmh" style="color:var(--cyan); font-weight:800;">0.0 km/h</div>
+                  <div id="sprintPrBonusLine" style="color:var(--scouter-neon); margin-top:2px;">+0 PL • +0 AGI XP • +0 CNS XP</div>
+                </div>
+              </div>
+            </div>
+
+            <form onsubmit="handleSprint100mPrSave(event)">
+              <div class="row-2" style="margin-bottom:10px;">
+                <div>
+                  <label class="form-label" for="sprintPrInputTime">Czas na 100m (sekundy) *</label>
+                  <input id="sprintPrInputTime" class="input" type="number" step="0.01" min="9.5" max="25" required placeholder="np. 12.35" oninput="updateSprintPrLivePreview()" />
+                </div>
+                <div>
+                  <label class="form-label" for="sprintPrSurface">Nawierzchnia / Pomiar</label>
+                  <select id="sprintPrSurface" class="select">
+                    <option value="Bieżnia / Tartan">🏟️ Bieżnia / Tartan</option>
+                    <option value="Asfalt / Droga">🛣️ Asfalt / Droga</option>
+                    <option value="Trawa / Boisko">🌱 Trawa / Boisko</option>
+                    <option value="Fotokomórka / Zawody">⏱️ Fotokomórka / Zawody</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="sprintPrNote">Notatka (opcjonalnie)</label>
+                <input id="sprintPrNote" class="input" placeholder="np. Start niski, wiatr w plecy, kolce" />
+              </div>
+
+              <div class="calc-preview" style="margin-bottom:12px;">
+                <span id="sprintPrPreviewLabel">Podgląd bonusu:</span>
+                <strong id="sprintPrPreviewVal">Wpisz czas</strong>
+              </div>
+
+              <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-orange" style="flex:1;">🏆 Zapisz rekord PR na 100m</button>
+                <button type="button" class="btn btn-sm btn-danger" onclick="clearSprint100mPr()" title="Wyzeruj rekord 100m">↺</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">📊 Skala Szybkości 100m &amp; Historia PR</div>
+                <div class="card-sub">Im szybszy czas, tym mocniejszy bonus do dynamiki (AGI), układu nerwowego (CNS) i Scoutera.</div>
+              </div>
+              <button type="button" class="btn btn-xs btn-cyan" onclick="switchTab('charts'); setTimeout(() => { const s = document.getElementById('chartPrLiftSelect'); if (s) { s.value = 'sprint100m'; renderPrProgressChart(); } }, 60);">📈 Wykres 100m</button>
+            </div>
+
+            <div class="stack" style="gap:7px; margin-bottom:14px;">
+              ${[
+          { label: '🌌 < 11.00 s — Ponaddźwiękowy', sample: 10.8 },
+          { label: '⚡ 11.00–11.79 s — Super Saiyan', sample: 11.4 },
+          { label: '🔥 11.80–12.59 s — Szybki Wojownik', sample: 12.2 },
+          { label: '🟢 12.60–13.79 s — Solidna Dynamika', sample: 13.2 },
+          { label: '🔵 13.80+ s — Baza Szybkości', sample: 14.5 }
+        ].map(row => {
+          const b = getSprint100mBonus(row.sample);
+          return `
+                  <div class="card-deep" style="padding:8px 11px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem;">
+                    <span style="font-weight:700; color:#fff;">${row.label}</span>
+                    <span style="font-family:var(--font-mono); color:var(--scouter-neon);">~+${b.pl} PL • +${b.agiXp} AGI</span>
+                  </div>
+                `;
+        }).join('')}
+            </div>
+
+            <div style="font-family:var(--font-mono); font-size:0.7rem; font-weight:800; color:var(--text-muted); margin-bottom:7px;">HISTORIA ZMIERZONYCH CZASÓW 100M</div>
+            <div id="sprintPrHistoryList" class="stack" style="gap:7px;"></div>
+          </div>
+        </div>
+      `;
+
+      tab.appendChild(bar);
+      tab.appendChild(liftsWrap);
+      tab.appendChild(sprintWrap);
+    }
+
+    function switchStrengthSubtab(sub) {
+      activeStrengthSubtab = sub;
+      ensureStrengthSprintSubtabsUI();
+      document.querySelectorAll('#strengthSubtabsBar [data-strength-sub]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.strengthSub === sub);
+      });
+      const liftsWrap = document.getElementById('strengthSubtabLifts');
+      const sprintWrap = document.getElementById('strengthSubtabSprint');
+      if (liftsWrap) liftsWrap.style.display = sub === 'lifts' ? 'block' : 'none';
+      if (sprintWrap) sprintWrap.style.display = sub === 'sprint' ? 'block' : 'none';
+      if (sub === 'sprint') renderSprint100mSubtab();
+    }
+
+    function updateSprintPrLivePreview() {
+      const val = parseFloat(document.getElementById('sprintPrInputTime')?.value) || 0;
+      const lbl = document.getElementById('sprintPrPreviewLabel');
+      const out = document.getElementById('sprintPrPreviewVal');
+      if (!out) return;
+      if (val < 9.5 || val > 25) {
+        if (lbl) lbl.textContent = 'Podgląd bonusu:';
+        out.textContent = 'Podaj czas 9.50 – 25.00 s';
+        return;
+      }
+      const b = getSprint100mBonus(val);
+      if (lbl) lbl.textContent = `${b.kmh.toFixed(1)} km/h • ${b.tier}:`;
+      out.textContent = `+${b.pl} PL • +${b.agiXp} AGI • +${b.cnsXp} CNS`;
+    }
+
+    function saveSprint100mRecord(timeSec, surface = 'Bieżnia / Tartan', note = '', silentToast = false) {
+      const t = Math.round(Math.max(9.5, Math.min(25, Number(timeSec) || 0)) * 100) / 100;
+      if (!t) return;
+      restoreSprintDataFromStorage();
+      const prev = Number(state.records.sprint100m) || 0;
+
+      state.records.sprint100m = t;
+      state.prUpdatedCount = (state.prUpdatedCount || 0) + 1;
+
+      const now = new Date();
+      state.sprintHistory.unshift({
+        id: 'sp_' + Date.now(),
+        isoDate: now.toISOString(),
+        date: now.toLocaleDateString('pl-PL'),
+        time: t,
+        surface,
+        note
+      });
+      if (state.sprintHistory.length > 40) state.sprintHistory = state.sprintHistory.slice(0, 40);
+
+      if (typeof recordPrSnapshot === 'function') recordPrSnapshot();
+      saveState();
+      checkNewTransformationUnlocks(false);
+      renderAll();
+
+      if (!silentToast) {
+        const diffTxt = prev > 0 && t < prev ? ` (poprawa o -${(prev - t).toFixed(2)} s!)` : '';
+        showToast(`⚡ Zapisano PR Sprint 100m: ${t.toFixed(2)} s${diffTxt}!`, 'gold');
+      }
+    }
+
+    function handleSprint100mPrSave(e) {
+      e.preventDefault();
+      const timeVal = parseFloat(document.getElementById('sprintPrInputTime')?.value);
+      if (!timeVal || timeVal < 9.5 || timeVal > 25) {
+        showToast('Podaj poprawny czas na 100m w zakresie 9.50 – 25.00 s.', 'err');
+        return;
+      }
+      const surface = document.getElementById('sprintPrSurface')?.value || 'Bieżnia / Tartan';
+      const note = document.getElementById('sprintPrNote')?.value.trim() || '';
+      document.getElementById('sprintPrNote').value = '';
+      saveSprint100mRecord(timeVal, surface, note, false);
+    }
+
+    function clearSprint100mPr() {
+      openConfirmModal(
+        '↺ Wyzeruj rekord 100m',
+        'Czy na pewno chcesz wyzerować zapisany rekord sprintu na 100m?',
+        'Wyzeruj',
+        () => {
+          state.records.sprint100m = 0;
+          saveState();
+          checkNewTransformationUnlocks(true);
+          renderAll();
+          showToast('Wyzerowano rekord sprintu 100m.', 'orange');
+        }
+      );
+    }
+
+    function renderSprint100mSubtab() {
+      ensureStrengthSprintSubtabsUI();
+      restoreSprintDataFromStorage();
+      const t = Number(state.records.sprint100m) || 0;
+      const b = getSprint100mBonus(t);
+
+      const bigEl = document.getElementById('sprintPrBigTime');
+      const kmhEl = document.getElementById('sprintPrKmh');
+      const bonusEl = document.getElementById('sprintPrBonusLine');
+      const tierBadge = document.getElementById('sprintPrTierBadge');
+      const inp = document.getElementById('sprintPrInputTime');
+
+      if (bigEl) bigEl.textContent = t > 0 ? `${t.toFixed(2)} s` : '--.-- s';
+      if (bigEl) bigEl.style.color = t > 0 ? 'var(--gold)' : 'var(--text-dim)';
+      if (kmhEl) kmhEl.textContent = t > 0 ? `${b.kmh.toFixed(1)} km/h` : 'Brak pomiaru';
+      if (bonusEl) bonusEl.textContent = `+${b.pl} PL • +${b.agiXp} AGI XP • +${b.cnsXp} CNS XP`;
+      if (tierBadge) {
+        tierBadge.className = `badge ${b.tierBadge}`;
+        tierBadge.textContent = b.tier;
+      }
+      if (inp && !inp.value && t > 0) {
+        inp.value = t.toFixed(2);
+        updateSprintPrLivePreview();
+      }
+
+      const list = document.getElementById('sprintPrHistoryList');
+      if (!list) return;
+      if (!state.sprintHistory.length) {
+        list.innerHTML = '<div class="empty-state" style="padding:14px;">Brak zapisanych biegów na 100m. Wpisz swój czas obok lub zaloguj sprint 100m w Dzienniku!</div>';
+        return;
+      }
+      list.innerHTML = state.sprintHistory.slice(0, 8).map(item => `
+        <div class="card-deep" style="padding:9px 11px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <strong style="font-family:var(--font-mono); color:var(--gold); font-size:0.9rem;">⚡ ${Number(item.time).toFixed(2)} s</strong>
+            <span style="font-size:0.75rem; color:var(--cyan); margin-left:6px;">(${(360 / Number(item.time)).toFixed(1)} km/h)</span>
+            <div style="font-size:0.73rem; color:var(--text-muted);">${esc(item.surface || '')}${item.note ? ' • ' + esc(item.note) : ''}</div>
+          </div>
+          <span style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-dim);">${esc(item.date || '')}</span>
+        </div>
+      `).join('');
+    }
+
+    // 3. Ochrona sprint100m w normalizeState, kalibracji i prHistory
+    const _origNormalizeStateSprint = normalizeState;
+    normalizeState = function (raw) {
+      const normalized = _origNormalizeStateSprint(raw);
+      normalized.records.sprint100m = Math.max(0, Number(raw?.records?.sprint100m) || 0);
+      normalized.sprintHistory = Array.isArray(raw?.sprintHistory) ? raw.sprintHistory : [];
+      return normalized;
+    };
+
+    const _origReadCalibrationSprint = readCalibrationInputs;
+    readCalibrationInputs = function () {
+      const base = _origReadCalibrationSprint();
+      base.sprint100m = Math.max(0, Number(state?.records?.sprint100m) || 0);
+      return base;
+    };
+
+    if (typeof recordPrSnapshot === 'function') {
+      const _origRecordPrSnapshotSprint = recordPrSnapshot;
+      recordPrSnapshot = function () {
+        _origRecordPrSnapshotSprint();
+        if (Array.isArray(state.prHistory) && state.prHistory.length) {
+          state.prHistory[state.prHistory.length - 1].sprint100m = Number(state.records.sprint100m) || 0;
+        }
+      };
+    }
+
+    // 4. Włączenie bonusu PR 100m do 5 statystyk (AGI, CNS) oraz Power Level
+    const _origComputeCoreStatsSprint = computeCoreStats;
+    computeCoreStats = function (st = state, customRecords = null, ballsCollectedCount = null) {
+      const res = _origComputeCoreStatsSprint(st, customRecords, ballsCollectedCount);
+      const recs = customRecords || st.records || {};
+      const sb = getSprint100mBonus(recs.sprint100m);
+
+      if (sb.agiXp > 0 || sb.cnsXp > 0) {
+        const rebuild = (statObj, addXp, bonusKey, suffix) => {
+          const newTotal = (statObj.totalXp || 0) + addXp;
+          const newDetail = `${statObj.detail} • Sprint 100m: +${addXp} XP`;
+          if (typeof xpToProgressiveStat === 'function') {
+            return xpToProgressiveStat(newTotal, st.simBonus?.[bonusKey], newDetail);
+          }
+          return {
+            totalXp: newTotal,
+            lvl: Math.floor(newTotal / 100),
+            xp: Math.floor(newTotal % 100),
+            detail: newDetail
+          };
+        };
+        res.AGI = rebuild(res.AGI, sb.agiXp, 'AGI', 'Sprint');
+        res.CNS = rebuild(res.CNS, sb.cnsXp, 'CNS', 'Sprint');
+      }
+      return res;
+    };
+
+    const _origGetFullEvaluationSprint = getFullEvaluation;
+    getFullEvaluation = function (st = state, customRecords = null) {
+      const ev = _origGetFullEvaluationSprint(st, customRecords);
+      const recs = customRecords || st.records || {};
+      const sb = getSprint100mBonus(recs.sprint100m);
+
+      if (sb.pl > 0) {
+        ev.pl.strengthPl += sb.pl;
+        ev.pl.total += sb.pl;
+        ev.stats.plTotal = ev.pl.total;
+        ev.transformations = TRANSFORMATIONS.map(t => ({ ...t, eval: evaluateTransformation(t, ev.stats) }));
+        ev.unlockedIds = ev.transformations.filter(t => t.eval.unlocked).map(t => t.id);
+        ev.highestUnlocked = ev.transformations.filter(t => t.eval.unlocked).slice(-1)[0] || ev.transformations[0];
+        ev.nextLocked = ev.transformations.find(t => !t.eval.unlocked) || null;
+      }
+      return ev;
+    };
+
+    // 5. Rozszerzenie logiki Dziennika o tryb Sprintu
+    const _origSyncManualStepSprint = syncManualStepVisibility;
+    syncManualStepVisibility = function () {
+      ensureSprintJournalUI();
+      _origSyncManualStepSprint();
+      const sprintBox = document.getElementById('manualSprintBox');
+      const volWrap = document.getElementById('manualVolumeWrap');
+      const unlocked = selectedExerciseIds.length > 0 || manualSkipExerciseLock;
+      const sprintMode = unlocked && isSprintModeActive();
+
+      if (sprintBox) sprintBox.style.display = sprintMode ? 'block' : 'none';
+      if (sprintMode && volWrap) volWrap.style.display = 'none';
+      if (sprintMode) onManualSprintInputChange();
+    };
+
+    const _origSyncAutoSessionNameSprint = syncAutoSessionName;
+    syncAutoSessionName = function () {
+      if (manualNameEdited) return;
+      if (isSprintModeActive()) {
+        const nameInput = document.getElementById('manualLogName');
+        const dist = Math.max(10, parseInt(document.getElementById('manualSprintDist')?.value, 10) || 100);
+        const reps = Math.max(1, parseInt(document.getElementById('manualSprintReps')?.value, 10) || 5);
+        const timeVal = parseFloat(document.getElementById('manualSprintTime')?.value) || 0;
+        if (nameInput) {
+          nameInput.value = `🚀 Sprint ${dist}m — ${reps}×${dist}m${timeVal > 0 ? ` (${timeVal.toFixed(2)}s)` : ''}`;
+        }
+        return;
+      }
+      _origSyncAutoSessionNameSprint();
+    };
+
+    const _origComputeCurrentManualRewardSprint = computeCurrentManualReward;
+    computeCurrentManualReward = function () {
+      if (!isSprintModeActive()) return _origComputeCurrentManualRewardSprint();
+
+      const dist = Math.max(10, parseInt(document.getElementById('manualSprintDist')?.value, 10) || 100);
+      const reps = Math.max(1, parseInt(document.getElementById('manualSprintReps')?.value, 10) || 5);
+      const timeVal = parseFloat(document.getElementById('manualSprintTime')?.value) || 0;
+      const diffKey = Math.min(5, Math.max(1, parseInt(document.getElementById('manualDifficulty')?.value, 10) || 3));
+      const diff = DIFFICULTY_LEVELS[diffKey] || DIFFICULTY_LEVELS[3];
+      const safeRpe = Math.min(10, Math.max(1, parseInt(document.getElementById('manualLogRpe')?.value, 10) || 8));
+      const rpeMult = 0.6 + safeRpe * 0.065;
+
+      // Skalowanie od dystansu (m) i liczby powtórzeń + bonus za wysoką prędkość
+      const effortUnits = reps * Math.pow(dist / 50, 0.72);
+      const speedBonusMult = timeVal > 0 && (dist / timeVal) * 3.6 >= 27 ? 1.15 : timeVal > 0 ? 1.06 : 1.0;
+
+      const pl = Math.max(12, Math.round(effortUnits * 12 * diff.mult * rpeMult * speedBonusMult));
+      const totalXp = Math.max(30, Math.round(pl * 2.75));
+      const weights = { STR: 0.22, AGI: 0.36, END: 0.12, CNS: 0.20, SPI: 0.10 };
+      const xp = {};
+      STAT_KEYS.forEach(k => { xp[k] = Math.round(totalXp * weights[k]); });
+
+      const grade = pl >= 300 ? 'S+' : pl >= 190 ? 'S' : pl >= 120 ? 'A' : pl >= 65 ? 'B' : 'C';
+      const gradeBadge = grade === 'S+' ? 'badge-gold' : grade === 'S' ? 'badge-orange' : grade === 'A' ? 'badge-green' : grade === 'B' ? 'badge-cyan' : 'badge-purple';
+
+      return {
+        activityId: 'run',
+        activityName: `🚀 Sprint ${dist}m`,
+        volume: reps,
+        unit: `× ${dist}m (${reps * dist}m)${timeVal > 0 ? ` • ${timeVal.toFixed(2)}s` : ''}`,
+        difficulty: diffKey,
+        diffLabel: diff.label,
+        diffBadge: diff.badge,
+        rpe: safeRpe,
+        pl,
+        totalXp,
+        xp,
+        grade,
+        gradeBadge,
+        addedKg: 0,
+        weightMult: 1,
+        sprintDist: dist,
+        sprintReps: reps,
+        sprintTime: timeVal,
+        exerciseMult: 1.3,
+        exerciseTags: [`🚀 Sprint ${dist}m (${reps}×)`]
+      };
+    };
+
+    const _origHandleManualLogSubmitSprint = handleManualLogSubmit;
+    handleManualLogSubmit = function (e) {
+      if (!isSprintModeActive()) {
+        _origHandleManualLogSubmitSprint(e);
+        return;
+      }
+
+      e.preventDefault();
+      const name = document.getElementById('manualLogName').value.trim();
+      if (!name) return;
+
+      const dist = Math.max(10, parseInt(document.getElementById('manualSprintDist')?.value, 10) || 100);
+      const reps = Math.max(1, parseInt(document.getElementById('manualSprintReps')?.value, 10) || 5);
+      const timeVal = parseFloat(document.getElementById('manualSprintTime')?.value) || 0;
+      const autoPr = Boolean(document.getElementById('manualSprintAutoPr')?.checked);
+      const rpe = parseInt(document.getElementById('manualLogRpe')?.value, 10) || 8;
+      const notes = document.getElementById('manualLogNotes')?.value.trim() || '';
+      const reward = computeCurrentManualReward();
+
+      const extraLines = document.getElementById('manualLogExercises').value
+        .split('\n').map(s => s.trim()).filter(s => s && s !== '🚀 Sprinty maks.');
+      const sprintLine = `🚀 Sprint ${dist}m — ${reps}×${dist}m (łącznie ${reps * dist} m)${timeVal > 0 ? ` • czas: ${timeVal.toFixed(2)} s (${((dist / timeVal) * 3.6).toFixed(1)} km/h)` : ''} • RPE ${rpe}`;
+      const exercises = [sprintLine, ...extraLines];
+
+      const now = new Date();
+      state.logs.unshift({
+        id: 'log_' + Date.now(),
+        isoDate: now.toISOString(),
+        date: now.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        name,
+        type: 'Kalistenika',
+        rpe,
+        notes,
+        exercises,
+        reward,
+        fromCustomPlan: false,
+        fromTemplatePlan: false
+      });
+
+      let prBroken = false;
+      const currPr = Number(state.records.sprint100m) || 0;
+      if (dist === 100 && timeVal >= 9.5 && timeVal <= 25 && autoPr && (currPr <= 0 || timeVal < currPr)) {
+        prBroken = true;
+        saveSprint100mRecord(timeVal, 'Dziennik Treningów (Sprint)', notes, true);
+      } else {
+        saveState();
+        checkNewTransformationUnlocks(false);
+        renderAll();
+      }
+
+      selectedExerciseIds = [];
+      manualSkipExerciseLock = false;
+      manualNameEdited = false;
+      document.getElementById('manualLogExercises').value = '';
+      document.getElementById('manualLogNotes').value = '';
+      if (document.getElementById('manualSprintTime')) document.getElementById('manualSprintTime').value = '';
+
+      renderExerciseTypeChips('run');
+      syncManualStepVisibility();
+      syncAutoSessionName();
+      updateManualRewardPreview();
+
+      showToast(
+        prBroken
+          ? `🏆 NOWY PR 100m (${timeVal.toFixed(2)} s) + ${reward.pl} PL (Ranga ${reward.grade})!`
+          : `🚀 ${name}: +${reward.pl} PL (Ranga ${reward.grade}, +${reward.totalXp} XP)!`,
+        'gold'
+      );
+    };
+
+    // 6. Kafelek Sprint 100m na tablicy rekordów + render pod-zakładki Sprint 100m
+    const _origRenderStrengthAndPRSprint = renderStrengthAndPR;
+    renderStrengthAndPR = function (ev) {
+      ensureStrengthSprintSubtabsUI();
+      _origRenderStrengthAndPRSprint(ev);
+
+      const grid = document.getElementById('recordsGrid');
+      if (grid) {
+        const t = Number(state.records.sprint100m) || 0;
+        const b = getSprint100mBonus(t);
+        const tile = document.createElement('div');
+        tile.className = 'record-tile featured';
+        tile.style.cursor = 'pointer';
+        tile.onclick = () => switchStrengthSubtab('sprint');
+        tile.innerHTML = `
+          <div style="font-size:0.79rem; font-weight:700; color:var(--text-secondary);">⚡ Sprint 100m (PR)</div>
+          <div class="record-val">${t > 0 ? t.toFixed(2) + ' s' : 'Ustaw czas →'}</div>
+          <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">${t > 0 ? `${b.kmh.toFixed(1)} km/h • +${b.pl} PL` : 'Kliknij, aby wpisać rekord 100m'}</div>
+        `;
+        grid.appendChild(tile);
+      }
+
+      renderSprint100mSubtab();
+    };
+
+    // 7. Dodanie Sprintu 100m do wykresu Progresu PR w zakładce Wykresy
+    function ensureSprintChartOption() {
+      const sel = document.getElementById('chartPrLiftSelect');
+      if (!sel || sel.querySelector('option[value="sprint100m"]')) return;
+      const opt = document.createElement('option');
+      opt.value = 'sprint100m';
+      opt.textContent = '⚡ Sprint 100m (sekundy)';
+      sel.appendChild(opt);
+    }
+
+    if (typeof renderPrProgressChart === 'function') {
+      const _origRenderPrProgressChartSprint = renderPrProgressChart;
+      renderPrProgressChart = function () {
+        ensureSprintChartOption();
+        const select = document.getElementById('chartPrLiftSelect');
+        const btnA = document.getElementById('prModeKgBtn');
+        const btnB = document.getElementById('prModeBwBtn');
+
+        if (!select || select.value !== 'sprint100m') {
+          if (btnA) btnA.textContent = 'Ciężar (kg)';
+          if (btnB) btnB.textContent = 'Siła (× BW)';
+          _origRenderPrProgressChartSprint();
+          return;
+        }
+
+        if (btnA) btnA.textContent = 'Czas (s)';
+        if (btnB) btnB.textContent = 'Prędkość (km/h)';
+
+        const wrap = document.getElementById('chartPrWrap');
+        const inspect = document.getElementById('chartPrInspect');
+        const deltaBadge = document.getElementById('chartPrDeltaBadge');
+        if (!wrap) return;
+
+        // Zbierz punkty ze sprintHistory oraz prHistory
+        const rawPts = (state.sprintHistory || [])
+          .slice()
+          .reverse()
+          .map(h => ({ dayKey: localDayKey(h.isoDate || new Date()), time: Number(h.time) || 0 }))
+          .filter(p => p.time > 0);
+
+        if (!rawPts.length && Number(state.records.sprint100m) > 0) {
+          rawPts.push({ dayKey: localDayKey(new Date()), time: Number(state.records.sprint100m) });
+        }
+
+        if (!rawPts.length) {
+          wrap.innerHTML = '<div class="empty-state" style="padding:26px 12px;">Brak zapisanych czasów 100m. Dodaj rekord w <strong>Siła &amp; PR → Sprint 100m (PR)</strong>.</div>';
+          if (deltaBadge) deltaBadge.textContent = 'BRAK DANYCH';
+          if (inspect) inspect.textContent = 'Zapisz pierwszy czas na 100m, aby zobaczyć wykres progresu.';
+          return;
+        }
+
+        const isSpeedMode = prChartMode === 'bw';
+        const pts = rawPts.map(p => ({
+          dayKey: p.dayKey,
+          val: isSpeedMode ? (360 / p.time) : p.time,
+          time: p.time,
+          kmh: 360 / p.time
+        }));
+
+        if (deltaBadge) {
+          const diff = pts[pts.length - 1].val - pts[0].val;
+          deltaBadge.textContent = pts.length > 1
+            ? (isSpeedMode ? `PROGRES: ${diff >= 0 ? '+' : ''}${diff.toFixed(1)} km/h` : `ZMIANA: ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} s`)
+            : (isSpeedMode ? `AKTUALNIE: ${pts[0].kmh.toFixed(1)} km/h` : `PR: ${pts[0].time.toFixed(2)} s`);
+        }
+
+        const W = 520, H = 225, padL = 52, padR = 18, padT = 18, padB = 30;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const vals = pts.map(p => p.val);
+        let minV = Math.min(...vals), maxV = Math.max(...vals);
+        if (minV === maxV) { minV = Math.max(0, minV - 1); maxV = maxV + 1; }
+        else { const pad = (maxV - minV) * 0.18; minV = Math.max(0, minV - pad); maxV += pad; }
+
+        const xOf = (i) => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
+        const yOf = (v) => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+
+        const gridRows = [0, 0.5, 1].map(f => {
+          const v = minV + (maxV - minV) * f;
+          const y = yOf(v);
+          const lbl = isSpeedMode ? `${v.toFixed(1)}` : `${v.toFixed(1)}s`;
+          return `
+            <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-dasharray="3 3" />
+            <text x="${padL - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">${lbl}</text>
+          `;
+        }).join('');
+
+        const coords = pts.map((p, i) => [xOf(i), yOf(p.val)]);
+        const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
+        const step = Math.max(1, Math.ceil(pts.length / 6));
+        const xLabels = pts.map((p, i) => (i !== 0 && i !== pts.length - 1 && i % step !== 0)
+          ? ''
+          : `<text x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">${shortPlDate(p.dayKey)}</text>`
+        ).join('');
+
+        window._sprintChartPtsCache = pts;
+        const dots = coords.map((c, i) => `
+          <circle class="chart-dot-btn" cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="5" fill="#facc15" stroke="#090d16" stroke-width="2"
+            onclick="const p=window._sprintChartPtsCache[${i}]; document.getElementById('chartPrInspect').innerHTML='<span>📅 <strong style=color:#fff>'+shortPlDate(p.dayKey)+'</strong> • ⚡ Sprint 100m</span><strong style=color:var(--gold)>'+p.time.toFixed(2)+' s ('+p.kmh.toFixed(1)+' km/h)</strong>';" />
+        `).join('');
+
+        wrap.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Progres Sprint 100m">
+            ${gridRows}
+            ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+            ${dots}
+            ${xLabels}
+          </svg>
+        `;
+
+        const last = pts[pts.length - 1];
+        if (inspect) {
+          inspect.innerHTML = `<span>📅 <strong style="color:#fff;">${shortPlDate(last.dayKey)}</strong> • ⚡ Sprint 100m</span><strong style="color:var(--gold);">${last.time.toFixed(2)} s (${last.kmh.toFixed(1)} km/h)</strong>`;
+        }
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      restoreSprintDataFromStorage();
+      ensureSprintJournalUI();
+      ensureStrengthSprintSubtabsUI();
+      ensureSprintChartOption();
+      renderAll();
+    });
+    // =========================================================================
+    // 10L. DRAGON FLAG + SERIE I INDYWIDUALNE CZASY HOLDÓW (SKILLE / OUN)
+    // =========================================================================
+    if (EXERCISE_TYPES_BY_PRESET && Array.isArray(EXERCISE_TYPES_BY_PRESET.skills)) {
+      if (!EXERCISE_TYPES_BY_PRESET.skills.some(x => x.id === 'sk_dflag')) {
+        EXERCISE_TYPES_BY_PRESET.skills.push({
+          id: 'sk_dflag',
+          label: '🐉 Dragon Flag',
+          mult: 1.26,
+          focus: 'STR'
+        });
+      }
+    }
+
+    let manualHoldSetTimes = [15, 15, 15, 15];
+
+    function isHoldModeActive() {
+      const presetId = document.getElementById('manualActivityPreset')?.value;
+      return presetId === 'skills';
+    }
+
+    function getActiveHoldTimes() {
+      const count = Math.min(20, Math.max(1, parseInt(document.getElementById('manualHoldSets')?.value, 10) || manualHoldSetTimes.length || 4));
+      while (manualHoldSetTimes.length < count) {
+        const last = manualHoldSetTimes[manualHoldSetTimes.length - 1] || 15;
+        manualHoldSetTimes.push(last);
+      }
+      return manualHoldSetTimes.slice(0, count).map(v => Math.max(1, parseInt(v, 10) || 1));
+    }
+
+    function formatSetsWordPl(n) {
+      if (n === 1) return 'seria';
+      const mod10 = n % 10;
+      const mod100 = n % 100;
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'serie';
+      return 'serii';
+    }
+
+    function ensureHoldsJournalUI() {
+      if (document.getElementById('manualHoldsBox')) return;
+      const volWrap = document.getElementById('manualVolumeWrap');
+      if (!volWrap) return;
+
+      const box = document.createElement('div');
+      box.id = 'manualHoldsBox';
+      box.className = 'card-deep';
+      box.style.cssText = 'display:none; margin-bottom:10px; border-color:rgba(168, 85, 247, 0.55); background:linear-gradient(180deg, rgba(168,85,247,0.09), var(--bg-card-deep));';
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:9px;">
+          <label class="form-label" style="margin:0; color:#e9d5ff;">⏱️ 2. Ilość serii &amp; czas w każdej serii (sekundy)</label>
+          <span id="manualHoldTotalBadge" class="badge badge-purple">4 serie • 60 s</span>
+        </div>
+
+        <div class="row-2" style="margin-bottom:8px; align-items:end;">
+          <div>
+            <label class="form-label" for="manualHoldSets">Ilość serii *</label>
+            <input id="manualHoldSets" class="input" type="number" min="1" max="20" step="1" value="4" oninput="onManualHoldSetsChange(this.value)" />
+          </div>
+          <div>
+            <div style="font-family:var(--font-mono); font-size:0.65rem; color:var(--text-muted); margin-bottom:5px; text-transform:uppercase;">Szybka ilość serii:</div>
+            <div id="manualHoldQuickSets" style="display:flex; flex-wrap:wrap; gap:5px;">
+              ${[3, 4, 5, 6, 8, 10].map(n => `
+                <button type="button" class="btn btn-xs ${n === 4 ? 'btn-purple' : ''}" data-hold-sets="${n}" onclick="setManualHoldSets(${n})">${n}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:9px;">
+          <div style="font-family:var(--font-mono); font-size:0.65rem; color:var(--text-muted); margin-bottom:5px; text-transform:uppercase;">Ustaw ten sam czas dla wszystkich serii (później możesz zmienić każdą osobno):</div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px;">
+            ${[5, 8, 10, 12, 15, 20, 30, 45, 60].map(sec => `
+              <button type="button" class="btn btn-xs" onclick="fillAllHoldSetTimes(${sec})">${sec}s</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div>
+          <div style="font-family:var(--font-mono); font-size:0.65rem; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase;">Czas poszczególnych serii (s):</div>
+          <div id="manualHoldTimesGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:7px;"></div>
+        </div>
+      `;
+
+      volWrap.insertAdjacentElement('afterend', box);
+    }
+
+    function updateHoldSummaryBadge() {
+      const badge = document.getElementById('manualHoldTotalBadge');
+      if (!badge) return;
+      const times = getActiveHoldTimes();
+      const totalSec = times.reduce((a, s) => a + s, 0);
+      const avgSec = (totalSec / times.length).toFixed(1);
+      badge.textContent = `${times.length} ${formatSetsWordPl(times.length)} • ${totalSec} s (śr. ${avgSec} s)`;
+    }
+
+    function renderHoldSetInputs() {
+      ensureHoldsJournalUI();
+      const grid = document.getElementById('manualHoldTimesGrid');
+      if (!grid) return;
+
+      const times = getActiveHoldTimes();
+      manualHoldSetTimes = [...times];
+
+      document.querySelectorAll('#manualHoldQuickSets [data-hold-sets]').forEach(btn => {
+        btn.classList.toggle('btn-purple', Number(btn.dataset.holdSets) === times.length);
+      });
+
+      grid.innerHTML = times.map((sec, idx) => `
+        <div style="background:rgba(7,11,20,0.82); border:1px solid var(--border); border-radius:8px; padding:6px 7px;">
+          <label for="manualHoldTime_${idx}" style="display:block; font-family:var(--font-mono); font-size:0.63rem; font-weight:800; color:var(--text-muted); margin-bottom:4px;">SERIA ${idx + 1} (s)</label>
+          <input
+            id="manualHoldTime_${idx}"
+            type="number"
+            class="input"
+            min="1"
+            max="600"
+            step="1"
+            value="${sec}"
+            style="min-height:34px; padding:5px 7px; font-family:var(--font-mono); font-size:0.84rem; font-weight:700;"
+            oninput="updateHoldSetTime(${idx}, this.value)"
+          />
+        </div>
+      `).join('');
+
+      updateHoldSummaryBadge();
+    }
+
+    function setManualHoldSets(count) {
+      const inp = document.getElementById('manualHoldSets');
+      if (inp) inp.value = count;
+      onManualHoldSetsChange(count);
+    }
+
+    function onManualHoldSetsChange(rawVal) {
+      const parsed = parseInt(rawVal, 10);
+      if (Number.isNaN(parsed) || parsed < 1) return;
+      const count = Math.min(20, Math.max(1, parsed));
+      while (manualHoldSetTimes.length < count) {
+        manualHoldSetTimes.push(manualHoldSetTimes[manualHoldSetTimes.length - 1] || 15);
+      }
+      manualHoldSetTimes = manualHoldSetTimes.slice(0, count);
+      renderHoldSetInputs();
+      if (typeof syncAutoSessionName === 'function') syncAutoSessionName();
+      if (typeof updateManualRewardPreview === 'function') updateManualRewardPreview();
+    }
+
+    function fillAllHoldSetTimes(sec) {
+      const times = getActiveHoldTimes();
+      manualHoldSetTimes = times.map(() => Math.max(1, parseInt(sec, 10) || 10));
+      renderHoldSetInputs();
+      if (typeof syncAutoSessionName === 'function') syncAutoSessionName();
+      if (typeof updateManualRewardPreview === 'function') updateManualRewardPreview();
+    }
+
+    function updateHoldSetTime(idx, rawVal) {
+      const parsed = parseInt(rawVal, 10);
+      if (!Number.isNaN(parsed) && parsed > 0) {
+        manualHoldSetTimes[idx] = Math.min(600, parsed);
+      }
+      updateHoldSummaryBadge();
+      if (typeof syncAutoSessionName === 'function') syncAutoSessionName();
+      if (typeof updateManualRewardPreview === 'function') updateManualRewardPreview();
+    }
+
+    // Podpięcie widoczności w Krok 2 Dziennika
+    const _origSyncManualStepHolds = syncManualStepVisibility;
+    syncManualStepVisibility = function () {
+      ensureHoldsJournalUI();
+      _origSyncManualStepHolds();
+      const holdsBox = document.getElementById('manualHoldsBox');
+      const volWrap = document.getElementById('manualVolumeWrap');
+      const unlocked = selectedExerciseIds.length > 0 || manualSkipExerciseLock;
+      const holdMode = unlocked && isHoldModeActive();
+
+      if (holdsBox) holdsBox.style.display = holdMode ? 'block' : 'none';
+      if (holdMode && volWrap) volWrap.style.display = 'none';
+      if (holdMode) renderHoldSetInputs();
+    };
+
+    // Automatyczna nazwa sesji dla holdów
+    const _origSyncAutoSessionNameHolds = syncAutoSessionName;
+    syncAutoSessionName = function () {
+      if (manualNameEdited) return;
+      if (isHoldModeActive()) {
+        const nameInput = document.getElementById('manualLogName');
+        const exList = EXERCISE_TYPES_BY_PRESET.skills || [];
+        const chosen = exList.filter(x => selectedExerciseIds.includes(x.id));
+        const baseTitle = chosen.length === 1
+          ? chosen[0].label
+          : chosen.length > 1
+            ? `🧘 Skille / Holdy (${chosen.length} ćw.)`
+            : '🧘 Skille / OUN';
+        const times = getActiveHoldTimes();
+        const totalSec = times.reduce((a, s) => a + s, 0);
+        if (nameInput) {
+          nameInput.value = `${baseTitle} — ${times.length} ${formatSetsWordPl(times.length)} (${totalSec} s)`;
+        }
+        return;
+      }
+      _origSyncAutoSessionNameHolds();
+    };
+
+    // Przeliczanie +PL i 5 statystyk z indywidualnych czasów każdej serii
+    const _origComputeCurrentManualRewardHolds = computeCurrentManualReward;
+    computeCurrentManualReward = function () {
+      if (!isHoldModeActive()) return _origComputeCurrentManualRewardHolds();
+
+      const times = getActiveHoldTimes();
+      const totalSec = times.reduce((a, s) => a + s, 0);
+      const maxSec = Math.max(...times);
+      const avgSec = (totalSec / times.length).toFixed(1);
+
+      const diffKey = Math.min(5, Math.max(1, parseInt(document.getElementById('manualDifficulty')?.value, 10) || 3));
+      const diff = DIFFICULTY_LEVELS[diffKey] || DIFFICULTY_LEVELS[3];
+      const safeRpe = Math.min(10, Math.max(1, parseInt(document.getElementById('manualLogRpe')?.value, 10) || 8));
+      const rpeMult = 0.6 + safeRpe * 0.065;
+
+      // Każda seria punktowana osobno według czasu trwania (dłuższy hold daje wyższy impuls CNS/STR)
+      const weightedHoldScore = times.reduce((acc, sec) => acc + Math.pow(sec / 10, 0.78), 0);
+      const volBonus = totalSec >= 120 ? 1.15 : totalSec >= 75 ? 1.08 : 1.0;
+
+      const basePl = Math.max(12, Math.round(weightedHoldScore * 14 * diff.mult * rpeMult * volBonus));
+      const baseTotalXp = Math.max(30, Math.round(basePl * 2.75));
+      const weights = ACTIVITY_PRESETS.skills?.weights || { STR: 0.16, AGI: 0.30, END: 0.08, CNS: 0.34, SPI: 0.12 };
+      const xp = {};
+      STAT_KEYS.forEach(k => { xp[k] = Math.round(baseTotalXp * (weights[k] || 0.2)); });
+
+      const timesSummary = times.length <= 6
+        ? times.map(s => `${s}s`).join(' / ')
+        : `śr. ${avgSec}s, maks. ${maxSec}s`;
+
+      const grade = basePl >= 300 ? 'S+' : basePl >= 190 ? 'S' : basePl >= 120 ? 'A' : basePl >= 65 ? 'B' : 'C';
+      const gradeBadge = grade === 'S+' ? 'badge-gold' : grade === 'S' ? 'badge-orange' : grade === 'A' ? 'badge-green' : grade === 'B' ? 'badge-cyan' : 'badge-purple';
+
+      const base = {
+        activityId: 'skills',
+        activityName: '🧘 Skille / OUN',
+        volume: times.length,
+        unit: `${formatSetsWordPl(times.length)} (${totalSec}s: ${timesSummary})`,
+        difficulty: diffKey,
+        diffLabel: diff.label,
+        diffBadge: diff.badge,
+        rpe: safeRpe,
+        pl: basePl,
+        totalXp: baseTotalXp,
+        xp,
+        grade,
+        gradeBadge,
+        addedKg: 0,
+        weightMult: 1,
+        holdTimes: [...times],
+        totalHoldSeconds: totalSec
+      };
+
+      const finalReward = applyExerciseModifiersToReward(base, 'skills', selectedExerciseIds);
+      finalReward.totalXp = STAT_KEYS.reduce((a, k) => a + (finalReward.xp[k] || 0), 0);
+      return finalReward;
+    };
+
+    // Zapis sesji holdów do Dziennika z dokładnymi czasami każdej serii
+    const _origHandleManualLogSubmitHolds = handleManualLogSubmit;
+    handleManualLogSubmit = function (e) {
+      if (!isHoldModeActive()) {
+        _origHandleManualLogSubmitHolds(e);
+        return;
+      }
+
+      e.preventDefault();
+      const name = document.getElementById('manualLogName').value.trim();
+      if (!name) return;
+
+      const times = getActiveHoldTimes();
+      const totalSec = times.reduce((a, s) => a + s, 0);
+      const timesText = times.map((s, i) => `S${i + 1}: ${s}s`).join(', ');
+      const rpe = parseInt(document.getElementById('manualLogRpe')?.value, 10) || 8;
+      const notes = document.getElementById('manualLogNotes')?.value.trim() || '';
+      const reward = computeCurrentManualReward();
+
+      let exercises = document.getElementById('manualLogExercises').value
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      if (exercises.length) {
+        exercises = exercises.map(line =>
+          line.includes('—') ? line : `${line} — ${times.length} ${formatSetsWordPl(times.length)} (${totalSec} s: ${timesText}) • RPE ${rpe}`
+        );
+      } else {
+        exercises = [`${name} — ${times.length} ${formatSetsWordPl(times.length)} (${totalSec} s: ${timesText}) • RPE ${rpe}`];
+      }
+
+      const now = new Date();
+      state.logs.unshift({
+        id: 'log_' + Date.now(),
+        isoDate: now.toISOString(),
+        date: now.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        name,
+        type: 'OUN / Izometria',
+        rpe,
+        notes,
+        exercises,
+        reward,
+        fromCustomPlan: false,
+        fromTemplatePlan: false
+      });
+
+      selectedExerciseIds = [];
+      manualSkipExerciseLock = false;
+      manualNameEdited = false;
+      document.getElementById('manualLogExercises').value = '';
+      document.getElementById('manualLogNotes').value = '';
+
+      renderExerciseTypeChips('skills');
+      syncManualStepVisibility();
+      syncAutoSessionName();
+      updateManualRewardPreview();
+      saveState();
+      checkNewTransformationUnlocks(false);
+      renderAll();
+      showToast(`⏱️ ${name}: +${reward.pl} PL (Ranga ${reward.grade}, łącznie ${totalSec} s)!`, 'gold');
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      ensureHoldsJournalUI();
+      if (document.getElementById('manualActivityPreset')?.value === 'skills') {
+        renderExerciseTypeChips('skills');
+        syncManualStepVisibility();
+        updateManualRewardPreview();
+      }
+    });
   </script>
 </body>
 
