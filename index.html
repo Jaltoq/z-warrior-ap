@@ -9546,6 +9546,593 @@
         updateManualRewardPreview();
       }
     });
+    // =========================================================================
+    // 10M. ŚLEDZENIE MASY CIAŁA (HISTORIA, ŚREDNIA 7 DNI, CEL I WYKRES SVG)
+    // =========================================================================
+    let weightChartRange = 30;
+    let weightChartCache = {};
+
+    function restoreWeightDataFromStorage() {
+      if (!state) return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed?.weightHistory) && (!Array.isArray(state.weightHistory) || !state.weightHistory.length)) {
+            state.weightHistory = parsed.weightHistory;
+          }
+          if (typeof parsed?.weightGoal === 'number' && !state.weightGoal) {
+            state.weightGoal = parsed.weightGoal;
+          }
+        }
+      } catch (_) { }
+
+      if (!Array.isArray(state.weightHistory)) state.weightHistory = [];
+      if (typeof state.weightGoal !== 'number') state.weightGoal = 0;
+
+      // Jeśli historia jest pusta, zapisz startowy punkt z aktualnej wagi z Kalibracji
+      const currentBw = Number(state.records?.bodyweight) || 0;
+      if (state.weightHistory.length === 0 && currentBw > 0) {
+        const now = new Date();
+        state.weightHistory.push({
+          id: 'wt_init',
+          isoDate: now.toISOString(),
+          dayKey: localDayKey(now),
+          date: now.toLocaleDateString('pl-PL'),
+          kg: Math.round(currentBw * 10) / 10,
+          note: 'Waga startowa (Kalibracja)'
+        });
+      }
+    }
+
+    function sortWeightHistoryDesc() {
+      if (!Array.isArray(state.weightHistory)) state.weightHistory = [];
+      state.weightHistory.sort((a, b) => {
+        const dk = String(b.dayKey || '').localeCompare(String(a.dayKey || ''));
+        if (dk !== 0) return dk;
+        return (Date.parse(b.isoDate || 0) || 0) - (Date.parse(a.isoDate || 0) || 0);
+      });
+    }
+
+    function ensureWeightTrackingUI() {
+      if (typeof ensureStrengthSprintSubtabsUI === 'function') {
+        ensureStrengthSprintSubtabsUI();
+      }
+      const tab = document.getElementById('tab-strength');
+      const bar = document.getElementById('strengthSubtabsBar');
+      if (!tab || !bar) return;
+
+      if (!bar.querySelector('[data-strength-sub="weight"]')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nav-tab';
+        btn.dataset.strengthSub = 'weight';
+        btn.textContent = '⚖️ Masa Ciała';
+        btn.onclick = () => switchStrengthSubtab('weight');
+        bar.appendChild(btn);
+      }
+
+      if (!document.getElementById('strengthSubtabWeight')) {
+        const wrap = document.createElement('div');
+        wrap.id = 'strengthSubtabWeight';
+        wrap.style.display = 'none';
+        wrap.innerHTML = `
+          <div class="grid-2" style="margin-bottom:16px;">
+            <!-- Lewa karta: aktualny pomiar + formularz -->
+            <div class="card" style="border-color:rgba(56, 189, 248, 0.45);">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">⚖️ Monitor Masy Ciała</div>
+                  <div class="card-sub">Każdy wpis automatycznie aktualizuje Twoją wagę bazową w Scouterze i sile względnej (× BW).</div>
+                </div>
+                <span id="weightTrendBadge" class="badge badge-cyan">STABILNA</span>
+              </div>
+
+              <div class="card-deep" style="margin-bottom:14px; border-color:rgba(56, 189, 248, 0.35); background:linear-gradient(135deg, rgba(56, 189, 248, 0.1), var(--bg-card-deep));">
+                <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px; flex-wrap:wrap;">
+                  <div>
+                    <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--cyan); font-weight:800;">AKTUALNA MASA CIAŁA</div>
+                    <div id="weightBigVal" style="font-family:var(--font-mono); font-size:2.3rem; font-weight:900; color:#fff; line-height:1.1; margin-top:3px;">--.- kg</div>
+                  </div>
+                  <div style="text-align:right; font-family:var(--font-mono); font-size:0.78rem;">
+                    <div id="weightAvg7Line" style="color:var(--gold); font-weight:800;">Śr. 7 pomiarów: --.- kg</div>
+                    <div id="weightDeltaLine" style="color:var(--text-muted); margin-top:2px;">Zmiana od startu: 0.0 kg</div>
+                  </div>
+                </div>
+                <div id="weightGoalProgressWrap" style="margin-top:10px; padding-top:9px; border-top:1px solid rgba(56, 189, 248, 0.22); display:none;">
+                  <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:0.72rem; margin-bottom:4px;">
+                    <span id="weightGoalLabel" style="color:var(--text-secondary);">Cel wagi</span>
+                    <strong id="weightGoalRemain" style="color:var(--gold);">0.0 kg</strong>
+                  </div>
+                  <div class="progress-track" style="height:6px;">
+                    <div id="weightGoalBar" class="progress-fill" style="width:0%; background:linear-gradient(90deg, #38bdf8, #facc15);"></div>
+                  </div>
+                </div>
+              </div>
+
+              <form onsubmit="handleWeightLogSubmit(event)">
+                <div class="row-2" style="margin-bottom:8px;">
+                  <div>
+                    <label class="form-label" for="weightInputKg">Dzisiejsza waga (kg) *</label>
+                    <input id="weightInputKg" class="input" type="number" step="0.1" min="30" max="250" required placeholder="np. 76.4" />
+                  </div>
+                  <div>
+                    <label class="form-label" for="weightInputDate">Data pomiaru</label>
+                    <input id="weightInputDate" class="input" type="date" />
+                  </div>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+                  <button type="button" class="btn btn-xs" onclick="nudgeWeightInput(-0.5)">-0.5 kg</button>
+                  <button type="button" class="btn btn-xs" onclick="nudgeWeightInput(-0.1)">-0.1 kg</button>
+                  <button type="button" class="btn btn-xs" onclick="nudgeWeightInput(0.1)">+0.1 kg</button>
+                  <button type="button" class="btn btn-xs" onclick="nudgeWeightInput(0.5)">+0.5 kg</button>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="weightInputNote">Notatka (opcjonalnie)</label>
+                  <input id="weightInputNote" class="input" placeholder="np. Rano na czczo / po ładowaniu węgli" />
+                </div>
+
+                <button type="submit" class="btn btn-cyan" style="width:100%; margin-bottom:12px;">⚖️ Zapisz pomiar wagi</button>
+              </form>
+
+              <div class="card-deep" style="padding:10px 11px;">
+                <div style="font-family:var(--font-mono); font-size:0.68rem; font-weight:800; color:var(--text-muted); margin-bottom:6px;">CEL MASY CIAŁA (OPCJONALNIE — LINIA NA WYKRESIE)</div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <input id="weightGoalInput" class="input" type="number" step="0.1" min="0" max="250" placeholder="np. 74.0 (0 = brak celu)" style="min-height:36px;" />
+                  <button type="button" class="btn btn-sm btn-gold" onclick="saveWeightGoal()">Ustaw cel</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Prawa karta: wykres trendu + historia -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">📈 Wykres Trendu Masy Ciała</div>
+                  <div class="card-sub">Cyjanowa linia = pomiar, przerywana zielona = średnia krocząca, złota = cel.</div>
+                </div>
+                <div class="chart-pill-group">
+                  <button type="button" class="btn btn-xs" data-wt-range="14" onclick="setWeightChartRange(14)">14 dni</button>
+                  <button type="button" class="btn btn-xs btn-cyan" data-wt-range="30" onclick="setWeightChartRange(30)">30 dni</button>
+                  <button type="button" class="btn btn-xs" data-wt-range="90" onclick="setWeightChartRange(90)">90 dni</button>
+                  <button type="button" class="btn btn-xs" data-wt-range="all" onclick="setWeightChartRange('all')">Wszystko</button>
+                </div>
+              </div>
+
+              <div id="weightSubtabChartWrap" class="chart-svg-wrap"></div>
+              <div id="weightSubtabChartInspect" class="chart-inspect-bar" style="margin-bottom:12px;">Kliknij punkt na wykresie, aby sprawdzić datę i wagę.</div>
+
+              <div style="font-family:var(--font-mono); font-size:0.7rem; font-weight:800; color:var(--text-muted); margin-bottom:7px;">OSTATNIE POMIARY WAGI</div>
+              <div id="weightHistoryList" class="stack" style="gap:7px; max-height:280px; overflow-y:auto;"></div>
+            </div>
+          </div>
+        `;
+        tab.appendChild(wrap);
+      }
+    }
+
+    function ensureWeightChartsCard() {
+      const chartsTab = document.getElementById('tab-charts');
+      if (!chartsTab || document.getElementById('chartWeightCard')) return;
+
+      const card = document.createElement('div');
+      card.id = 'chartWeightCard';
+      card.className = 'card';
+      card.style.marginTop = '16px';
+      card.innerHTML = `
+        <div class="card-header">
+          <div>
+            <div class="card-title">⚖️ Trend Masy Ciała (kg)</div>
+            <div class="card-sub">Historia ważenia powiązana z siłą względną (× BW). Kliknij punkt, aby sprawdzić szczegóły.</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <div class="chart-pill-group">
+              <button type="button" class="btn btn-xs" data-wt-range="14" onclick="setWeightChartRange(14)">14 dni</button>
+              <button type="button" class="btn btn-xs btn-cyan" data-wt-range="30" onclick="setWeightChartRange(30)">30 dni</button>
+              <button type="button" class="btn btn-xs" data-wt-range="90" onclick="setWeightChartRange(90)">90 dni</button>
+              <button type="button" class="btn btn-xs" data-wt-range="all" onclick="setWeightChartRange('all')">Wszystko</button>
+            </div>
+            <button type="button" class="btn btn-xs btn-orange" onclick="switchTab('strength'); switchStrengthSubtab('weight');">+ Dodaj wagę</button>
+          </div>
+        </div>
+        <div id="chartWeightMainWrap" class="chart-svg-wrap"></div>
+        <div id="chartWeightMainInspect" class="chart-inspect-bar">Kliknij punkt na wykresie, aby sprawdzić pomiar.</div>
+      `;
+      chartsTab.appendChild(card);
+    }
+
+    function nudgeWeightInput(delta) {
+      const inp = document.getElementById('weightInputKg');
+      if (!inp) return;
+      const base = parseFloat(inp.value) || Number(state.records?.bodyweight) || 75;
+      inp.value = Math.max(30, Math.min(250, Math.round((base + delta) * 10) / 10)).toFixed(1);
+    }
+
+    function setWeightChartRange(range) {
+      weightChartRange = range;
+      document.querySelectorAll('[data-wt-range]').forEach(btn => {
+        btn.classList.toggle('btn-cyan', String(btn.dataset.wtRange) === String(range));
+      });
+      renderWeightTrendChart('weightSubtabChartWrap', 'weightSubtabChartInspect');
+      renderWeightTrendChart('chartWeightMainWrap', 'chartWeightMainInspect');
+    }
+
+    function saveWeightGoal() {
+      const val = parseFloat(document.getElementById('weightGoalInput')?.value);
+      if (Number.isNaN(val) || val < 0 || val > 250) {
+        showToast('Podaj poprawny cel wagi w kg (lub 0, aby wyłączyć).', 'err');
+        return;
+      }
+      state.weightGoal = val === 0 ? 0 : Math.round(val * 10) / 10;
+      saveState();
+      renderWeightSubtab();
+      renderWeightTrendChart('chartWeightMainWrap', 'chartWeightMainInspect');
+      showToast(state.weightGoal > 0 ? `🎯 Ustawiono cel wagi: ${state.weightGoal.toFixed(1)} kg` : 'Wyłączono cel wagi.', 'gold');
+    }
+
+    function handleWeightLogSubmit(e) {
+      e.preventDefault();
+      restoreWeightDataFromStorage();
+      const rawKg = parseFloat(document.getElementById('weightInputKg')?.value);
+      if (!rawKg || rawKg < 30 || rawKg > 250) {
+        showToast('Podaj poprawną masę ciała w zakresie 30–250 kg.', 'err');
+        return;
+      }
+      const kg = Math.round(rawKg * 10) / 10;
+      const dateVal = document.getElementById('weightInputDate')?.value || localDayKey(new Date());
+      const note = document.getElementById('weightInputNote')?.value.trim() || '';
+
+      const todayKey = localDayKey(new Date());
+      const isoDate = dateVal === todayKey ? new Date().toISOString() : `${dateVal}T08:00:00.000Z`;
+      const parts = dateVal.split('-');
+      const plDate = parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : new Date().toLocaleDateString('pl-PL');
+
+      // Jeśli istnieje już pomiar z tego samego dnia, zaktualizuj go; w przeciwnym razie dodaj nowy
+      const existingIdx = state.weightHistory.findIndex(w => w.dayKey === dateVal);
+      const entry = { id: 'wt_' + Date.now(), isoDate, dayKey: dateVal, date: plDate, kg, note };
+      if (existingIdx !== -1) state.weightHistory[existingIdx] = entry;
+      else state.weightHistory.unshift(entry);
+
+      sortWeightHistoryDesc();
+      if (state.weightHistory.length > 365) state.weightHistory = state.weightHistory.slice(0, 365);
+
+      // Najnowszy chronologicznie pomiar staje się bieżącą masą ciała w całym Scouterze
+      state.records.bodyweight = state.weightHistory[0].kg;
+
+      const noteInput = document.getElementById('weightInputNote');
+      if (noteInput) noteInput.value = '';
+
+      saveState();
+      checkNewTransformationUnlocks(false);
+      renderAll();
+      showToast(`⚖️ Zapisano wagę: ${kg.toFixed(1)} kg (${plDate})`, 'cyan');
+    }
+
+    function deleteWeightEntry(id) {
+      openConfirmModal(
+        '🗑️ Usuń pomiar wagi',
+        'Czy na pewno chcesz usunąć ten wpis z historii masy ciała?',
+        'Usuń',
+        () => {
+          state.weightHistory = (state.weightHistory || []).filter(w => w.id !== id);
+          sortWeightHistoryDesc();
+          if (state.weightHistory.length > 0) {
+            state.records.bodyweight = state.weightHistory[0].kg;
+          }
+          saveState();
+          checkNewTransformationUnlocks(true);
+          renderAll();
+          showToast('Usunięto pomiar wagi.', 'orange');
+        }
+      );
+    }
+
+    function inspectWeightPoint(wrapId, inspectId, idx) {
+      const pts = weightChartCache[wrapId] || [];
+      const p = pts[idx];
+      const bar = document.getElementById(inspectId);
+      if (!p || !bar) return;
+      bar.innerHTML = `
+        <span>📅 <strong style="color:#fff;">${shortPlDate(p.dayKey)}</strong>${p.note ? ' • ' + esc(p.note) : ''}</span>
+        <strong style="color:var(--cyan);">${p.kg.toFixed(1)} kg${p.ma ? ` <span style="color:#86efac; font-weight:600;">(śr. ${p.ma.toFixed(1)})</span>` : ''}</strong>
+      `;
+    }
+
+    function renderWeightTrendChart(wrapId, inspectId) {
+      const wrap = document.getElementById(wrapId);
+      const inspect = document.getElementById(inspectId);
+      if (!wrap) return;
+
+      restoreWeightDataFromStorage();
+      let pts = (state.weightHistory || [])
+        .slice()
+        .sort((a, b) => String(a.dayKey || '').localeCompare(String(b.dayKey || '')));
+
+      if (weightChartRange !== 'all') {
+        const cutoff = localDayKey(new Date(Date.now() - (Number(weightChartRange) - 1) * 86400000));
+        const filtered = pts.filter(p => (p.dayKey || '') >= cutoff);
+        if (filtered.length) pts = filtered;
+      }
+
+      if (!pts.length) {
+        wrap.innerHTML = '<div class="empty-state" style="padding:26px 12px;">Brak pomiarów wagi — zapisz pierwszy wynik, aby zobaczyć krzywą trendu.</div>';
+        if (inspect) inspect.textContent = 'Dodaj pierwszy pomiar masy ciała.';
+        return;
+      }
+
+      // Średnia krocząca z ostatnich maks. 7 pomiarów dla każdego punktu
+      pts = pts.map((p, i) => {
+        const slice = pts.slice(Math.max(0, i - 6), i + 1);
+        const ma = slice.reduce((a, x) => a + Number(x.kg), 0) / slice.length;
+        return { ...p, kg: Number(p.kg), ma };
+      });
+      weightChartCache[wrapId] = pts;
+
+      const W = 520, H = 225, padL = 50, padR = 18, padT = 18, padB = 30;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const goal = Number(state.weightGoal) || 0;
+      const vals = pts.map(p => p.kg);
+      let minV = Math.min(...vals), maxV = Math.max(...vals);
+      if (goal > 0 && Math.abs(goal - vals[vals.length - 1]) <= 25) {
+        minV = Math.min(minV, goal);
+        maxV = Math.max(maxV, goal);
+      }
+      if (minV === maxV) { minV = Math.max(20, minV - 2); maxV += 2; }
+      else { const pad = Math.max(0.8, (maxV - minV) * 0.18); minV = Math.max(20, minV - pad); maxV += pad; }
+
+      const xOf = (i) => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
+      const yOf = (v) => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+
+      const gridRows = [0, 0.5, 1].map(f => {
+        const v = minV + (maxV - minV) * f;
+        const y = yOf(v);
+        return `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-dasharray="3 3" />
+          <text x="${padL - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">${v.toFixed(1)}</text>
+        `;
+      }).join('');
+
+      const goalLine = (goal > 0 && goal >= minV && goal <= maxV)
+        ? `<line x1="${padL}" y1="${yOf(goal).toFixed(1)}" x2="${W - padR}" y2="${yOf(goal).toFixed(1)}" stroke="#facc15" stroke-width="1.4" stroke-dasharray="5 4" />
+           <text x="${W - padR}" y="${(yOf(goal) - 5).toFixed(1)}" text-anchor="end" fill="#facc15" font-size="9.5" font-weight="800" font-family="ui-monospace, monospace">CEL ${goal.toFixed(1)} kg</text>`
+        : '';
+
+      const coords = pts.map((p, i) => [xOf(i), yOf(p.kg)]);
+      const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
+      const areaPath = pts.length > 1
+        ? `${linePath} L${coords[coords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)} L${coords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} Z`
+        : '';
+
+      const maPath = pts.length >= 3
+        ? pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(p.ma).toFixed(1)}`).join(' ')
+        : '';
+
+      const step = Math.max(1, Math.ceil(pts.length / 6));
+      const xLabels = pts.map((p, i) => (i !== 0 && i !== pts.length - 1 && i % step !== 0)
+        ? ''
+        : `<text x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">${shortPlDate(p.dayKey)}</text>`
+      ).join('');
+
+      const gradId = `wtGrad_${wrapId}`;
+      const dots = coords.map((c, i) => `
+        <circle class="chart-dot-btn" cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="5" fill="#38bdf8" stroke="#090d16" stroke-width="2"
+          onclick="inspectWeightPoint('${wrapId}', '${inspectId}', ${i})" />
+      `).join('');
+
+      wrap.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Wykres masy ciała">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.30" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${gridRows}
+          ${goalLine}
+          ${areaPath ? `<path d="${areaPath}" fill="url(#${gradId})" />` : ''}
+          ${maPath ? `<path d="${maPath}" fill="none" stroke="#4ade80" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.9" />` : ''}
+          ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+          ${dots}
+          ${xLabels}
+        </svg>
+      `;
+
+      inspectWeightPoint(wrapId, inspectId, pts.length - 1);
+    }
+
+    function renderWeightSubtab() {
+      ensureWeightTrackingUI();
+      restoreWeightDataFromStorage();
+      sortWeightHistoryDesc();
+
+      const list = state.weightHistory || [];
+      const current = list.length ? Number(list[0].kg) : (Number(state.records?.bodyweight) || 0);
+      const first = list.length ? Number(list[list.length - 1].kg) : current;
+      const last7 = list.slice(0, 7);
+      const avg7 = last7.length ? last7.reduce((a, x) => a + Number(x.kg), 0) / last7.length : current;
+      const totalDelta = current - first;
+
+      const bigEl = document.getElementById('weightBigVal');
+      const avgEl = document.getElementById('weightAvg7Line');
+      const deltaEl = document.getElementById('weightDeltaLine');
+      const badgeEl = document.getElementById('weightTrendBadge');
+      const kgInp = document.getElementById('weightInputKg');
+      const dateInp = document.getElementById('weightInputDate');
+      const goalInp = document.getElementById('weightGoalInput');
+
+      if (bigEl) bigEl.textContent = current > 0 ? `${current.toFixed(1)} kg` : '--.- kg';
+      if (avgEl) avgEl.textContent = current > 0 ? `Śr. ${last7.length} pom.: ${avg7.toFixed(1)} kg` : 'Śr. 7 pomiarów: --.- kg';
+      if (deltaEl) {
+        const sign = totalDelta > 0 ? '+' : '';
+        deltaEl.textContent = list.length > 1 ? `Od startu: ${sign}${totalDelta.toFixed(1)} kg (${list.length} pom.)` : 'Pierwszy wpis w historii';
+      }
+
+      if (badgeEl) {
+        if (list.length < 2) {
+          badgeEl.className = 'badge badge-cyan';
+          badgeEl.textContent = 'START';
+        } else {
+          const diffRecent = current - Number(list[1].kg);
+          if (Math.abs(diffRecent) < 0.15) {
+            badgeEl.className = 'badge badge-green';
+            badgeEl.textContent = 'STABILNA';
+          } else if (diffRecent > 0) {
+            badgeEl.className = 'badge badge-orange';
+            badgeEl.textContent = `↗ +${diffRecent.toFixed(1)} KG`;
+          } else {
+            badgeEl.className = 'badge badge-cyan';
+            badgeEl.textContent = `↘ ${diffRecent.toFixed(1)} KG`;
+          }
+        }
+      }
+
+      if (kgInp && !kgInp.value && current > 0) kgInp.value = current.toFixed(1);
+      if (dateInp && !dateInp.value) dateInp.value = localDayKey(new Date());
+      if (goalInp && document.activeElement !== goalInp) goalInp.value = state.weightGoal > 0 ? state.weightGoal.toFixed(1) : '';
+
+      // Pasek postępu do celu wagi
+      const goalWrap = document.getElementById('weightGoalProgressWrap');
+      const goal = Number(state.weightGoal) || 0;
+      if (goalWrap) {
+        if (goal > 0 && current > 0) {
+          const diffToGoal = goal - current;
+          const totalSpan = Math.abs(goal - first);
+          const doneSpan = totalSpan > 0 ? Math.max(0, totalSpan - Math.abs(diffToGoal)) : (Math.abs(diffToGoal) < 0.2 ? 1 : 0);
+          const pct = totalSpan > 0 ? Math.min(100, Math.round((doneSpan / totalSpan) * 100)) : (Math.abs(diffToGoal) < 0.2 ? 100 : 0);
+
+          goalWrap.style.display = 'block';
+          document.getElementById('weightGoalLabel').textContent = `🎯 Cel: ${goal.toFixed(1)} kg (${pct}%)`;
+          document.getElementById('weightGoalRemain').textContent = Math.abs(diffToGoal) < 0.15
+            ? '✅ Osiągnięto cel!'
+            : `Do celu: ${diffToGoal > 0 ? '+' : ''}${diffToGoal.toFixed(1)} kg`;
+          document.getElementById('weightGoalBar').style.width = `${pct}%`;
+        } else {
+          goalWrap.style.display = 'none';
+        }
+      }
+
+      // Wykres trendu w pod-zakładce
+      renderWeightTrendChart('weightSubtabChartWrap', 'weightSubtabChartInspect');
+
+      // Lista historii pomiarów
+      const histEl = document.getElementById('weightHistoryList');
+      if (!histEl) return;
+      if (!list.length) {
+        histEl.innerHTML = '<div class="empty-state" style="padding:14px;">Brak zapisanych pomiarów wagi.</div>';
+        return;
+      }
+
+      histEl.innerHTML = list.slice(0, 15).map((item, idx) => {
+        const prev = list[idx + 1];
+        const diff = prev ? Number(item.kg) - Number(prev.kg) : 0;
+        const diffHtml = prev
+          ? `<span style="font-family:var(--font-mono); font-size:0.72rem; margin-left:6px; color:${Math.abs(diff) < 0.1 ? 'var(--text-dim)' : diff > 0 ? 'var(--orange-bright)' : 'var(--scouter-neon)'};">${diff > 0 ? '+' : ''}${diff.toFixed(1)} kg</span>`
+          : '';
+        return `
+          <div class="card-deep" style="padding:8px 11px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <strong style="font-family:var(--font-mono); color:#fff; font-size:0.9rem;">⚖️ ${Number(item.kg).toFixed(1)} kg</strong>${diffHtml}
+              <div style="font-size:0.73rem; color:var(--text-muted);">${esc(item.date || shortPlDate(item.dayKey))}${item.note ? ' • ' + esc(item.note) : ''}</div>
+            </div>
+            <button type="button" class="btn btn-xs btn-danger" onclick="deleteWeightEntry('${esc(item.id)}')" title="Usuń pomiar">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Podpięcie pod istniejące przełączniki, kalibrację, wykresy i zapis stanu
+    const _origNormalizeStateWeight = normalizeState;
+    normalizeState = function (raw) {
+      const normalized = _origNormalizeStateWeight(raw);
+      normalized.weightHistory = Array.isArray(raw?.weightHistory) ? raw.weightHistory : [];
+      normalized.weightGoal = Math.max(0, Number(raw?.weightGoal) || 0);
+      return normalized;
+    };
+
+    if (typeof switchStrengthSubtab === 'function') {
+      const _origSwitchStrengthSubtabWeight = switchStrengthSubtab;
+      switchStrengthSubtab = function (sub) {
+        ensureWeightTrackingUI();
+        _origSwitchStrengthSubtabWeight(sub);
+        const weightWrap = document.getElementById('strengthSubtabWeight');
+        if (weightWrap) weightWrap.style.display = sub === 'weight' ? 'block' : 'none';
+        document.querySelectorAll('#strengthSubtabsBar [data-strength-sub]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.strengthSub === sub);
+        });
+        if (sub === 'weight') renderWeightSubtab();
+      };
+    }
+
+    const _origHandleCalibrationSaveWeight = handleCalibrationSave;
+    handleCalibrationSave = function (e) {
+      _origHandleCalibrationSaveWeight(e);
+      restoreWeightDataFromStorage();
+      const bw = Math.round((Number(state.records?.bodyweight) || 0) * 10) / 10;
+      if (bw > 0) {
+        const todayKey = localDayKey(new Date());
+        const latest = state.weightHistory[0];
+        if (!latest || latest.kg !== bw || latest.dayKey !== todayKey) {
+          const idx = state.weightHistory.findIndex(w => w.dayKey === todayKey);
+          const entry = {
+            id: 'wt_cal_' + Date.now(),
+            isoDate: new Date().toISOString(),
+            dayKey: todayKey,
+            date: new Date().toLocaleDateString('pl-PL'),
+            kg: bw,
+            note: 'Z Kalibracji 1RM'
+          };
+          if (idx !== -1) state.weightHistory[idx] = entry;
+          else state.weightHistory.unshift(entry);
+          sortWeightHistoryDesc();
+          saveState();
+          renderWeightSubtab();
+          renderWeightTrendChart('chartWeightMainWrap', 'chartWeightMainInspect');
+        }
+      }
+    };
+
+    const _origRenderStrengthWeight = renderStrengthAndPR;
+    renderStrengthAndPR = function (ev) {
+      ensureWeightTrackingUI();
+      _origRenderStrengthWeight(ev);
+
+      const grid = document.getElementById('recordsGrid');
+      if (grid) {
+        restoreWeightDataFromStorage();
+        const bw = Number(state.records?.bodyweight) || 0;
+        const goal = Number(state.weightGoal) || 0;
+        const tile = document.createElement('div');
+        tile.className = 'record-tile';
+        tile.style.cssText = 'cursor:pointer; border-color:rgba(56, 189, 248, 0.45);';
+        tile.onclick = () => switchStrengthSubtab('weight');
+        tile.innerHTML = `
+          <div style="font-size:0.79rem; font-weight:700; color:var(--text-secondary);">⚖️ Masa ciała</div>
+          <div class="record-val" style="color:var(--cyan);">${bw > 0 ? bw.toFixed(1) + ' kg' : 'Ustaw →'}</div>
+          <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">${goal > 0 ? `Cel: ${goal.toFixed(1)} kg • kliknij` : `${state.weightHistory.length} pom. • kliknij wykres`}</div>
+        `;
+        grid.appendChild(tile);
+      }
+
+      renderWeightSubtab();
+    };
+
+    if (typeof renderCharts === 'function') {
+      const _origRenderChartsWeight = renderCharts;
+      renderCharts = function () {
+        ensureWeightChartsCard();
+        _origRenderChartsWeight();
+        renderWeightTrendChart('chartWeightMainWrap', 'chartWeightMainInspect');
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      restoreWeightDataFromStorage();
+      ensureWeightTrackingUI();
+      ensureWeightChartsCard();
+      renderAll();
+    });
   </script>
 </body>
 
