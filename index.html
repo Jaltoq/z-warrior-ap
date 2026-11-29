@@ -10133,6 +10133,305 @@
       ensureWeightChartsCard();
       renderAll();
     });
+    // =========================================================================
+    // 10N. BRAMY SIŁOWE I SZYBKOŚCIOWE TRANSFORMACJI (5 BOJÓW + SPRINT 100M)
+    // =========================================================================
+    const STRENGTH_RANK_GATES = {
+      base: null,
+      kaioken: { squat: 1.10, bench: 0.90, deadlift: 1.35, sprint100m: 13.80, weightedPullups: 0.15, weightedDips: 0.25 },
+      ssj: { squat: 1.50, bench: 1.20, deadlift: 1.80, sprint100m: 12.80, weightedPullups: 0.35, weightedDips: 0.50 },
+      ssj2: { squat: 1.75, bench: 1.40, deadlift: 2.10, sprint100m: 12.30, weightedPullups: 0.50, weightedDips: 0.70 },
+      ssj3: { squat: 2.00, bench: 1.60, deadlift: 2.40, sprint100m: 11.90, weightedPullups: 0.65, weightedDips: 0.85 },
+      ssjg: { squat: 2.25, bench: 1.75, deadlift: 2.65, sprint100m: 11.50, weightedPullups: 0.80, weightedDips: 1.00 },
+      ssjb: { squat: 2.50, bench: 1.90, deadlift: 2.85, sprint100m: 11.20, weightedPullups: 0.90, weightedDips: 1.15 },
+      ui: { squat: 2.75, bench: 2.05, deadlift: 3.10, sprint100m: 10.80, weightedPullups: 1.00, weightedDips: 1.30 }
+    };
+
+    const STRENGTH_GATE_LIFT_META = [
+      { key: 'squat', label: 'Przysiad', weighted: false, isSprint: false },
+      { key: 'bench', label: 'Ławka', weighted: false, isSprint: false },
+      { key: 'deadlift', label: 'Martwy ciąg', weighted: false, isSprint: false },
+      { key: 'sprint100m', label: 'Sprint 100m', weighted: false, isSprint: true },
+      { key: 'weightedPullups', label: 'Podciąganie', weighted: true, isSprint: false },
+      { key: 'weightedDips', label: 'Dipy', weighted: true, isSprint: false }
+    ];
+
+    // Przekazanie aktualnych rekordów (lub symulowanych z Kalibracji) do oceny transformacji
+    const _origComputeCoreStatsStrengthGate = computeCoreStats;
+    computeCoreStats = function (st = state, customRecords = null, ballsCollectedCount = null) {
+      const res = _origComputeCoreStatsStrengthGate(st, customRecords, ballsCollectedCount);
+      res.recordsSnapshot = customRecords || st.records || state.records || {};
+      return res;
+    };
+
+    function buildStrengthGateChecks(transId, recordsObj) {
+      const gate = STRENGTH_RANK_GATES[transId];
+      const recs = recordsObj || state.records || {};
+      const bw = Math.max(35, Number(recs.bodyweight) || 75);
+      if (!gate) return { bw, checks: [] };
+
+      const checks = STRENGTH_GATE_LIFT_META
+        .filter(m => typeof gate[m.key] === 'number' && gate[m.key] > 0)
+        .map(m => {
+          if (m.isSprint) {
+            const reqSec = gate[m.key];
+            const currSec = Math.max(0, Math.round((Number(recs.sprint100m) || 0) * 100) / 100);
+            const met = currSec > 0 && currSec <= reqSec;
+            const diffSec = currSec > 0 ? Math.max(0, Math.round((currSec - reqSec) * 100) / 100) : reqSec;
+            const progressRatio = currSec <= 0
+              ? 0
+              : met
+                ? 1
+                : Math.max(0, Math.min(0.99, (20 - currSec) / Math.max(0.5, 20 - reqSec)));
+            return {
+              key: 'LIFT_sprint100m',
+              isLift: true,
+              isSprint: true,
+              liftKey: m.key,
+              label: m.label,
+              weighted: false,
+              curr: currSec,
+              req: reqSec,
+              met,
+              diff: diffSec,
+              progressRatio
+            };
+          }
+
+          const mult = gate[m.key];
+          const reqKg = Math.round(bw * mult);
+          const currKg = Math.max(0, Math.round((Number(recs[m.key]) || 0) * 10) / 10);
+          const met = currKg >= reqKg;
+          const diffKg = Math.max(0, Math.round((reqKg - currKg) * 10) / 10);
+          return {
+            key: 'LIFT_' + m.key,
+            isLift: true,
+            isSprint: false,
+            liftKey: m.key,
+            label: m.label,
+            weighted: m.weighted,
+            mult,
+            curr: currKg,
+            req: reqKg,
+            met,
+            diff: diffKg,
+            progressRatio: Math.min(1, currKg / Math.max(1, reqKg))
+          };
+        });
+
+      return { bw, checks };
+    }
+
+    // Rozszerzenie oceny każdej transformacji o 5 bram siłowych + Sprint 100m
+    const _origEvaluateTransformationStrength = evaluateTransformation;
+    evaluateTransformation = function (trans, statsObj) {
+      const base = _origEvaluateTransformationStrength(trans, statsObj);
+      const { bw, checks: strengthChecks } = buildStrengthGateChecks(trans.id, statsObj?.recordsSnapshot || state.records);
+
+      if (!strengthChecks.length) {
+        return { ...base, bw, strengthChecks: [] };
+      }
+
+      const allChecks = [...base.checks, ...strengthChecks];
+      const unlocked = allChecks.every(c => c.met);
+      const activeReqs = allChecks.filter(c => c.req > 0);
+      const pct = activeReqs.length === 0
+        ? 100
+        : Math.round((activeReqs.reduce((acc, c) => {
+          const ratio = typeof c.progressRatio === 'number' ? c.progressRatio : Math.min(1, c.curr / c.req);
+          return acc + ratio;
+        }, 0) / activeReqs.length) * 100);
+
+      const missingLifts = strengthChecks
+        .filter(c => !c.met)
+        .map(c => {
+          if (c.isSprint) {
+            return `Sprint 100m ≤${c.req.toFixed(2)} s (${c.curr > 0 ? 'masz ' + c.curr.toFixed(2) + ' s' : 'brak rekordu'})`;
+          }
+          const pref = c.weighted ? '+' : '';
+          return `${c.label} ${pref}${c.req} kg (masz ${pref}${c.curr} kg)`;
+        });
+
+      return {
+        ...base,
+        bw,
+        unlocked,
+        pct,
+        checks: allChecks,
+        strengthChecks,
+        missingList: [...base.missingList, ...missingLifts]
+      };
+    };
+
+    // Wyświetlanie sekcji „Bramy siłowe i szybkościowe” na kartach Transformacji
+    renderTransformations = function (ev) {
+      document.getElementById('transUnlockedCountBadge').textContent =
+        `ODBLOKOWANE: ${ev.unlockedIds.length} / ${TRANSFORMATIONS.length}`;
+
+      STAT_KEYS.forEach(k => {
+        const el = document.getElementById(`simVal${k}`);
+        if (el) el.textContent = `+${state.simBonus[k] || 0}`;
+      });
+
+      document.getElementById('transformationsGrid').innerHTML = ev.transformations.map(t => {
+        const isUnlocked = t.eval.unlocked;
+        const isActive = state.activeTransformationId === t.id && isUnlocked;
+
+        const standardChecks = t.eval.checks.filter(c => !c.isLift);
+        const liftChecks = t.eval.strengthChecks || [];
+
+        const checklistHtml = standardChecks.map(c => {
+          let text = '';
+          let fullRow = false;
+          if (c.key === 'SKILL') {
+            fullRow = true;
+            if (c.req === 0) {
+              text = '✅ Skille: brak wymogu';
+            } else {
+              const names = c.qualifiedNames && c.qualifiedNames.length ? ` — ${c.qualifiedNames.join(', ')}` : '';
+              text = c.met
+                ? `✅ Skille (poz. ${c.reqLvl}+): ${c.curr} / ${c.req}${names}`
+                : `❌ Skille (poz. ${c.reqLvl}+): ${c.curr} / ${c.req}${names} (brakuje ${c.diff})`;
+            }
+          } else if (c.key === 'LOGS') {
+            text = c.met
+              ? `✅ Sesje: ${c.curr} / ${c.req}`
+              : `❌ Sesje: ${c.curr} / ${c.req} (brakuje ${c.diff})`;
+          } else if (c.key === 'PL') {
+            fullRow = true;
+            text = c.met
+              ? `✅ Power Level: ${c.curr.toLocaleString('pl-PL')} / ${c.req.toLocaleString('pl-PL')}`
+              : `❌ Power Level: ${c.curr.toLocaleString('pl-PL')} / ${c.req.toLocaleString('pl-PL')}`;
+          } else {
+            text = c.met
+              ? `✅ ${c.key}: ${c.curr} / ${c.req}`
+              : `❌ ${c.key}: ${c.curr} / ${c.req} (-${c.diff} LVL)`;
+          }
+          return `<div class="req-item ${c.met ? 'met' : 'miss'} ${fullRow ? 'full-row' : ''}"><span>${esc(text)}</span></div>`;
+        }).join('');
+
+        const liftMetCount = liftChecks.filter(c => c.met).length;
+        const liftsBlockHtml = liftChecks.length ? `
+          <div style="margin-top:9px; padding-top:9px; border-top:1px dashed var(--border-light);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; font-family:var(--font-mono); font-size:0.68rem;">
+              <span style="color:var(--orange-bright); font-weight:800;">🏋️ BRAMY SIŁOWE &amp; SPRINT (MASA ${Number(t.eval.bw || 75).toFixed(1)} KG)</span>
+              <span style="color:${liftMetCount === liftChecks.length ? '#86efac' : '#fca5a5'}; font-weight:800;">${liftMetCount} / ${liftChecks.length}</span>
+            </div>
+            <div class="req-checklist">
+              ${liftChecks.map(c => {
+          if (c.isSprint) {
+            const txt = c.met
+              ? `✅ ⚡ Sprint 100m: ${c.curr.toFixed(2)} s (≤${c.req.toFixed(2)} s)`
+              : c.curr > 0
+                ? `❌ ⚡ Sprint 100m: ${c.curr.toFixed(2)} / ≤${c.req.toFixed(2)} s (-${c.diff.toFixed(2)} s)`
+                : `❌ ⚡ Sprint 100m: brak / ≤${c.req.toFixed(2)} s`;
+            return `<div class="req-item ${c.met ? 'met' : 'miss'}"><span>${esc(txt)}</span></div>`;
+          }
+          const pref = c.weighted ? '+' : '';
+          const multTxt = c.weighted ? `+${Math.round(c.mult * 100)}%` : `${c.mult.toFixed(2)}×`;
+          const txt = c.met
+            ? `✅ ${c.label}: ${pref}${c.curr} / ${pref}${c.req} kg (${multTxt})`
+            : `❌ ${c.label}: ${pref}${c.curr} / ${pref}${c.req} kg (-${c.diff} kg)`;
+          return `<div class="req-item ${c.met ? 'met' : 'miss'}"><span>${esc(txt)}</span></div>`;
+        }).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <article class="transform-card ${isUnlocked ? 'unlocked' : 'locked'} ${isActive ? 'active-aura' : ''}" style="--card-aura:${t.color}; --card-glow:${t.glow};">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:44px; height:44px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; background:${t.bg}; border:1.5px solid ${t.color};">
+                    ${t.icon}
+                  </div>
+                  <div>
+                    <h3 style="font-family:var(--font-display); font-size:1.08rem; color:${isUnlocked ? t.color : '#fff'};">${esc(t.name)}</h3>
+                    <div style="font-size:0.76rem; color:var(--text-muted);">${esc(t.desc)}</div>
+                  </div>
+                </div>
+                <span class="badge ${isUnlocked ? 'badge-green' : 'badge-red'}">${isUnlocked ? '✅ ODBLOKOWANA' : '🔒 ZABLOKOWANA'}</span>
+              </div>
+
+              ${!isUnlocked ? `
+                <div style="margin-bottom:10px;">
+                  <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:0.72rem; margin-bottom:4px;">
+                    <span style="color:var(--text-muted);">Postęp do odblokowania</span>
+                    <strong style="color:${t.color};">${t.eval.pct}%</strong>
+                  </div>
+                  <div class="progress-track" style="height:7px;">
+                    <div class="progress-fill" style="width:${t.eval.pct}%; background:linear-gradient(90deg, ${t.color}, ${t.secondary});"></div>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="req-checklist">${checklistHtml}</div>
+              ${liftsBlockHtml}
+            </div>
+
+            ${isUnlocked ? `
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn ${isActive ? 'btn-green' : 'btn-orange'}" style="flex:1;" onclick="activateTransformationAura('${t.id}')">
+                  ${isActive ? '⚡ Aktywna aura w Scouter HUD' : `✨ Aktywuj aurę (${t.short})`}
+                </button>
+                ${t.id !== 'base' ? `<button type="button" class="btn btn-sm btn-gold" title="Odtwórz ekran przebudzenia" onclick="triggerTransformationAwakening(TRANSFORMATIONS.find(x => x.id === '${t.id}'))">⚡</button>` : ''}
+              </div>
+            ` : `
+              <div class="missing-summary-box">
+                <strong>Brakuje do odblokowania:</strong> ${t.eval.missingList.join(' • ')}
+              </div>
+            `}
+          </article>
+        `;
+      }).join('');
+    };
+
+    // Baner z celami siłowymi i sprintem do kolejnej rangi w zakładce Siła & PR
+    const _origRenderStrengthTargets = renderStrengthAndPR;
+    renderStrengthAndPR = function (ev) {
+      _origRenderStrengthTargets(ev);
+      const grid = document.getElementById('recordsGrid');
+      if (!grid || !grid.parentElement) return;
+
+      let banner = document.getElementById('nextRankStrengthBanner');
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'nextRankStrengthBanner';
+        banner.className = 'card-deep';
+        banner.style.cssText = 'margin-bottom:12px; border-color:rgba(255, 107, 0, 0.45);';
+        grid.parentElement.insertBefore(banner, grid);
+      }
+
+      const target = ev.nextLocked;
+      if (!target || !target.eval.strengthChecks || !target.eval.strengthChecks.length) {
+        banner.innerHTML = `<div style="font-family:var(--font-mono); font-size:0.78rem; color:var(--scouter-neon); font-weight:800;">🌌 Wszystkie bramy siłowe i szybkościowe zostały zdobyte!</div>`;
+        return;
+      }
+
+      const lifts = target.eval.strengthChecks;
+      const metCount = lifts.filter(c => c.met).length;
+      banner.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:7px;">
+          <strong style="font-size:0.82rem; color:#fff;">🎯 Cele siłowe &amp; sprint do: <span style="color:${target.color};">${target.icon} ${esc(target.name)}</span> (masa ${Number(target.eval.bw).toFixed(1)} kg)</strong>
+          <span class="badge ${metCount === lifts.length ? 'badge-green' : 'badge-orange'}">${metCount} / ${lifts.length} ZALICZONE</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; font-family:var(--font-mono); font-size:0.71rem;">
+          ${lifts.map(c => {
+        if (c.isSprint) {
+          return `<span class="badge ${c.met ? 'badge-green' : 'badge-red'}">${c.met ? '✅' : '❌'} ⚡ 100m: ${c.curr > 0 ? c.curr.toFixed(2) + 's' : '--'} / ≤${c.req.toFixed(2)}s</span>`;
+        }
+        const pref = c.weighted ? '+' : '';
+        return `<span class="badge ${c.met ? 'badge-green' : 'badge-red'}">${c.met ? '✅' : '❌'} ${c.label}: ${pref}${c.curr}/${pref}${c.req} kg</span>`;
+      }).join('')}
+        </div>
+      `;
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkNewTransformationUnlocks(true);
+      renderAll();
+    });
   </script>
 </body>
 
