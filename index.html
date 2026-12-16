@@ -10432,6 +10432,455 @@
       checkNewTransformationUnlocks(true);
       renderAll();
     });
+    // =========================================================================
+    // 10O. ĆWICZENIA CHWYTU (DEAD HANG, PINCH GRIP HOLD, FARMER WALK, TENNIS BALL)
+    // =========================================================================
+    const GRIP_EXERCISES_CATALOG = {
+      deadhang: {
+        id: 'gr_deadhang',
+        label: '🐒 Dead Hang',
+        planName: 'Dead Hang',
+        sets: '4x45',
+        load: '0 kg / RPE 8 (sekundy)',
+        mult: 1.18,
+        focus: 'END'
+      },
+      pinch: {
+        id: 'gr_pinch',
+        label: '🤏 Pinch Grip Hold',
+        planName: 'Pinch Grip Hold',
+        sets: '4x25',
+        load: '10 kg / RPE 8 (sekundy)',
+        mult: 1.24,
+        focus: 'STR'
+      },
+      farmer: {
+        id: 'gr_farmer',
+        label: '🚶 Farmer Walk',
+        planName: 'Farmer Walk',
+        sets: '4x35',
+        load: '30 kg / RPE 8 (sekundy)',
+        mult: 1.28,
+        focus: 'STR'
+      },
+      tennis: {
+        id: 'gr_tennis',
+        label: '🎾 Tennis Ball Squeeze',
+        planName: 'Tennis Ball Squeeze',
+        sets: '3x25',
+        load: '0 kg / RPE 7',
+        mult: 1.00,
+        focus: 'END'
+      }
+    };
+
+    // 1. Preset „Chwyt & Przedramiona” w Dzienniku + dopisanie ćwiczeń do powiązanych kategorii
+    ACTIVITY_PRESETS.grip = {
+      name: '✊ Chwyt & Przedramiona',
+      type: 'Siła',
+      unit: 'serii',
+      defaultVol: 4,
+      quick: [3, 4, 5, 6, 8],
+      plPerUnit: 12,
+      xpPerUnit: 32,
+      weights: { STR: 0.36, AGI: 0.12, END: 0.24, CNS: 0.18, SPI: 0.10 }
+    };
+
+    EXERCISE_TYPES_BY_PRESET.grip = Object.values(GRIP_EXERCISES_CATALOG).map(x => ({
+      id: x.id,
+      label: x.label,
+      mult: x.mult,
+      focus: x.focus
+    }));
+
+    function pushUniqueChip(presetKey, chip) {
+      if (!EXERCISE_TYPES_BY_PRESET[presetKey]) return;
+      if (!EXERCISE_TYPES_BY_PRESET[presetKey].some(x => x.id === chip.id)) {
+        EXERCISE_TYPES_BY_PRESET[presetKey].push(chip);
+      }
+    }
+
+    pushUniqueChip('skills', { id: 'sk_deadhang', label: '🐒 Dead Hang', mult: 1.16, focus: 'END' });
+    pushUniqueChip('skills', { id: 'sk_pinch', label: '🤏 Pinch Grip Hold', mult: 1.22, focus: 'STR' });
+    pushUniqueChip('gym', { id: 'gy_farmer', label: '🚶 Farmer Walk', mult: 1.24, focus: 'STR' });
+    pushUniqueChip('gym', { id: 'gy_pinch', label: '🤏 Pinch Grip Hold', mult: 1.18, focus: 'STR' });
+    pushUniqueChip('cali', { id: 'ca_deadhang', label: '🐒 Dead Hang', mult: 1.12, focus: 'END' });
+    pushUniqueChip('cali', { id: 'ca_tennis', label: '🎾 Tennis Ball Squeeze', mult: 0.95, focus: 'END' });
+
+    function ensureGripPresetOption() {
+      const sel = document.getElementById('manualActivityPreset');
+      if (!sel || sel.querySelector('option[value="grip"]')) return;
+      const opt = document.createElement('option');
+      opt.value = 'grip';
+      opt.textContent = '✊ Chwyt & Przedramiona (Grip)';
+      const skillsOpt = sel.querySelector('option[value="skills"]');
+      if (skillsOpt) skillsOpt.insertAdjacentElement('afterend', opt);
+      else sel.appendChild(opt);
+    }
+
+    // 2. Tryb parametrów w Dzienniku dla „Grip” (czas + kg dla holdów/walk, serie×powt. dla piłki)
+    function isGripTimeMode() {
+      const presetId = document.getElementById('manualActivityPreset')?.value;
+      if (presetId !== 'grip') return false;
+      if (!Array.isArray(selectedExerciseIds) || selectedExerciseIds.length === 0) return true;
+      return selectedExerciseIds.some(id => id !== 'gr_tennis');
+    }
+
+    const _origIsHoldModeActiveGrip = isHoldModeActive;
+    isHoldModeActive = function () {
+      const presetId = document.getElementById('manualActivityPreset')?.value;
+      if (presetId === 'grip') return isGripTimeMode();
+      return _origIsHoldModeActiveGrip();
+    };
+
+    const _origIsSetsRepsPresetGrip = isSetsRepsPreset;
+    isSetsRepsPreset = function (presetId) {
+      if (presetId === 'grip') return !isGripTimeMode();
+      return _origIsSetsRepsPresetGrip(presetId);
+    };
+
+    const _origIsWeightEnabledPresetGrip = isWeightEnabledPreset;
+    isWeightEnabledPreset = function (presetId) {
+      if (presetId === 'grip') return isGripTimeMode();
+      return _origIsWeightEnabledPresetGrip(presetId);
+    };
+
+    const _origSyncManualStepGrip = syncManualStepVisibility;
+    syncManualStepVisibility = function () {
+      _origSyncManualStepGrip();
+      const presetId = document.getElementById('manualActivityPreset')?.value || 'gym';
+      if (presetId === 'grip') {
+        toggleWeightBoxVisibility('grip');
+      }
+    };
+
+    const _origSyncAutoSessionNameGrip = syncAutoSessionName;
+    syncAutoSessionName = function () {
+      if (manualNameEdited) return;
+      const presetId = document.getElementById('manualActivityPreset')?.value;
+      if (presetId === 'grip') {
+        const nameInput = document.getElementById('manualLogName');
+        if (!nameInput) return;
+        const chosen = (EXERCISE_TYPES_BY_PRESET.grip || []).filter(x => selectedExerciseIds.includes(x.id));
+        const baseTitle = chosen.length === 1
+          ? chosen[0].label
+          : chosen.length > 1
+            ? `✊ Chwyt (${chosen.length} ćw.)`
+            : '✊ Chwyt & Przedramiona';
+
+        if (isGripTimeMode()) {
+          const times = getActiveHoldTimes();
+          const totalSec = times.reduce((a, s) => a + s, 0);
+          nameInput.value = `${baseTitle} — ${times.length} ${formatSetsWordPl(times.length)} (${totalSec} s)`;
+        } else {
+          const sets = Math.max(1, parseInt(document.getElementById('manualSets')?.value, 10) || 3);
+          const reps = Math.max(1, parseInt(document.getElementById('manualReps')?.value, 10) || 25);
+          nameInput.value = `${baseTitle} — ${sets}×${reps}`;
+        }
+        return;
+      }
+      _origSyncAutoSessionNameGrip();
+    };
+
+    const _origComputeCurrentManualRewardGrip = computeCurrentManualReward;
+    computeCurrentManualReward = function () {
+      const presetId = document.getElementById('manualActivityPreset')?.value;
+      if (presetId !== 'grip') return _origComputeCurrentManualRewardGrip();
+
+      const diffKey = Math.min(5, Math.max(1, parseInt(document.getElementById('manualDifficulty')?.value, 10) || 3));
+      const diff = DIFFICULTY_LEVELS[diffKey] || DIFFICULTY_LEVELS[3];
+      const safeRpe = Math.min(10, Math.max(1, parseInt(document.getElementById('manualLogRpe')?.value, 10) || 8));
+      const rpeMult = 0.6 + safeRpe * 0.065;
+      const addedKg = document.getElementById('manualAddedKg')?.value || 0;
+      const weights = ACTIVITY_PRESETS.grip.weights;
+
+      let base;
+      if (isGripTimeMode()) {
+        const times = getActiveHoldTimes();
+        const totalSec = times.reduce((a, s) => a + s, 0);
+        const maxSec = Math.max(...times);
+        const avgSec = (totalSec / times.length).toFixed(1);
+        const weightedScore = times.reduce((acc, sec) => acc + Math.pow(sec / 15, 0.74), 0);
+        const basePl = Math.max(10, Math.round(weightedScore * 11.5 * diff.mult * rpeMult));
+        const baseTotalXp = Math.max(25, Math.round(basePl * 2.7));
+        const xp = {};
+        STAT_KEYS.forEach(k => { xp[k] = Math.round(baseTotalXp * (weights[k] || 0.2)); });
+        const timesSummary = times.length <= 6 ? times.map(s => `${s}s`).join(' / ') : `śr. ${avgSec}s, maks. ${maxSec}s`;
+
+        base = {
+          activityId: 'grip',
+          activityName: '✊ Chwyt & Przedramiona',
+          volume: times.length,
+          unit: `${formatSetsWordPl(times.length)} (${totalSec}s: ${timesSummary})`,
+          difficulty: diffKey,
+          diffLabel: diff.label,
+          diffBadge: diff.badge,
+          rpe: safeRpe,
+          pl: basePl,
+          totalXp: baseTotalXp,
+          xp,
+          holdTimes: [...times],
+          totalHoldSeconds: totalSec
+        };
+      } else {
+        const sets = Math.max(1, parseInt(document.getElementById('manualSets')?.value, 10) || 3);
+        const reps = Math.max(1, parseInt(document.getElementById('manualReps')?.value, 10) || 25);
+        const basePl = Math.max(8, Math.round(sets * Math.pow(reps, 0.45) * 2.2 * diff.mult * rpeMult));
+        const baseTotalXp = Math.max(20, Math.round(basePl * 2.6));
+        const xp = {
+          STR: Math.round(baseTotalXp * 0.22),
+          AGI: Math.round(baseTotalXp * 0.14),
+          END: Math.round(baseTotalXp * 0.38),
+          CNS: Math.round(baseTotalXp * 0.14),
+          SPI: Math.round(baseTotalXp * 0.12)
+        };
+        base = {
+          activityId: 'grip',
+          activityName: '✊ Chwyt & Przedramiona',
+          volume: sets,
+          unit: `serii × ${reps} powt.`,
+          difficulty: diffKey,
+          diffLabel: diff.label,
+          diffBadge: diff.badge,
+          rpe: safeRpe,
+          pl: basePl,
+          totalXp: baseTotalXp,
+          xp,
+          sets,
+          reps
+        };
+      }
+
+      const withEx = applyExerciseModifiersToReward(base, 'grip', selectedExerciseIds);
+      const finalReward = isGripTimeMode()
+        ? applyWeightModifierToReward(withEx, 'grip', addedKg)
+        : { ...withEx, addedKg: 0, weightMult: 1 };
+
+      finalReward.totalXp = STAT_KEYS.reduce((a, k) => a + (finalReward.xp[k] || 0), 0);
+      finalReward.grade = finalReward.pl >= 300 ? 'S+' : finalReward.pl >= 190 ? 'S' : finalReward.pl >= 120 ? 'A' : finalReward.pl >= 65 ? 'B' : 'C';
+      finalReward.gradeBadge = finalReward.grade === 'S+' ? 'badge-gold' : finalReward.grade === 'S' ? 'badge-orange' : finalReward.grade === 'A' ? 'badge-green' : finalReward.grade === 'B' ? 'badge-cyan' : 'badge-purple';
+      return finalReward;
+    };
+
+    const _origHandleManualLogSubmitGrip = handleManualLogSubmit;
+    handleManualLogSubmit = function (e) {
+      const activityId = document.getElementById('manualActivityPreset')?.value;
+      if (activityId !== 'grip') {
+        _origHandleManualLogSubmitGrip(e);
+        return;
+      }
+
+      e.preventDefault();
+      const name = document.getElementById('manualLogName').value.trim();
+      if (!name) return;
+
+      const rpe = parseInt(document.getElementById('manualLogRpe')?.value, 10) || 8;
+      const notes = document.getElementById('manualLogNotes')?.value.trim() || '';
+      const reward = computeCurrentManualReward();
+
+      let exercises = document.getElementById('manualLogExercises').value
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      if (isGripTimeMode()) {
+        const times = getActiveHoldTimes();
+        const totalSec = times.reduce((a, s) => a + s, 0);
+        const timesText = times.map((s, i) => `S${i + 1}: ${s}s`).join(', ');
+        const kgTxt = reward.addedKg > 0 ? ` • ${reward.addedKg} kg` : '';
+        exercises = exercises.length
+          ? exercises.map(l => l.includes('—') ? l : `${l} — ${times.length} ${formatSetsWordPl(times.length)} (${totalSec} s: ${timesText})${kgTxt} • RPE ${rpe}`)
+          : [`${name} — ${times.length} ${formatSetsWordPl(times.length)} (${totalSec} s: ${timesText})${kgTxt} • RPE ${rpe}`];
+      } else {
+        const sets = Math.max(1, parseInt(document.getElementById('manualSets')?.value, 10) || 3);
+        const reps = Math.max(1, parseInt(document.getElementById('manualReps')?.value, 10) || 25);
+        exercises = exercises.length
+          ? exercises.map(l => l.includes('—') ? l : `${l} — ${sets}×${reps} • RPE ${rpe}`)
+          : [`${name} — ${sets}×${reps} • RPE ${rpe}`];
+      }
+
+      const now = new Date();
+      state.logs.unshift({
+        id: 'log_' + Date.now(),
+        isoDate: now.toISOString(),
+        date: now.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        name,
+        type: 'Siła',
+        rpe,
+        notes,
+        exercises,
+        reward,
+        fromCustomPlan: false,
+        fromTemplatePlan: false
+      });
+
+      selectedExerciseIds = [];
+      manualSkipExerciseLock = false;
+      manualNameEdited = false;
+      document.getElementById('manualLogExercises').value = '';
+      document.getElementById('manualLogNotes').value = '';
+      if (document.getElementById('manualAddedKg')) document.getElementById('manualAddedKg').value = 0;
+
+      renderExerciseTypeChips('grip');
+      syncManualStepVisibility();
+      syncAutoSessionName();
+      updateManualRewardPreview();
+      saveState();
+      checkNewTransformationUnlocks(false);
+      renderAll();
+      showToast(`✊ ${name}: +${reward.pl} PL (Ranga ${reward.grade}, +${reward.totalXp} XP)!`, 'gold');
+    };
+
+    // 3. Nowy Plan Wzorcowy „Żelazny Chwyt” w zakładce Plany Treningowe
+    if (Array.isArray(BUILTIN_PLANS) && !BUILTIN_PLANS.some(p => p.id === 'builtin_grip_iron')) {
+      BUILTIN_PLANS.push({
+        id: 'builtin_grip_iron',
+        name: '✊ Żelazny Chwyt & Przedramiona (Grip)',
+        type: 'Siła',
+        schedule: '2–3× w tygodniu / Finisher',
+        notes: 'Wzmacnia chwyt pod drążek, martwy ciąg i skille kalisteniczne. W Dead Hang, Pinch Grip Hold i Farmer Walk podajesz czas w sekundach.',
+        exercises: [
+          { name: 'Dead Hang', sets: '4x45', load: '0 kg / RPE 8 (sekundy)' },
+          { name: 'Pinch Grip Hold', sets: '4x25', load: '10 kg / RPE 8 (sekundy)' },
+          { name: 'Farmer Walk', sets: '4x35', load: '30 kg / RPE 8 (sekundy)' },
+          { name: 'Tennis Ball Squeeze', sets: '3x25', load: '0 kg / RPE 7' }
+        ]
+      });
+    }
+
+    // 4. Dokładne wyliczanie +PL i XP dla tych 4 ćwiczeń na checkliście w Planach
+    if (typeof calculateSinglePlanExerciseReward === 'function') {
+      const _origCalcSinglePlanExGrip = calculateSinglePlanExerciseReward;
+      calculateSinglePlanExerciseReward = function (exName, entry, planType) {
+        const lower = String(exName || '').toLowerCase();
+        const isGripHold = /dead hang|pinch grip|farmer walk/.test(lower);
+        const isTennis = /tennis ball/.test(lower);
+        if (!isGripHold && !isTennis) {
+          return _origCalcSinglePlanExGrip(exName, entry, planType);
+        }
+
+        const sets = Math.max(1, parseInt(entry.sets, 10) || 1);
+        const val = Math.max(1, parseInt(entry.reps, 10) || 1);
+        const rpe = Math.min(10, Math.max(1, parseFloat(entry.rpe) || 8));
+        const kg = Math.max(0, parseFloat(entry.kg) || 0);
+        const bw = Math.max(35, Number(state?.records?.bodyweight) || 75);
+        const rpeMult = 0.55 + rpe * 0.085;
+        const isDeadHang = /dead hang/.test(lower);
+
+        let pl = 0;
+        let w;
+        if (isGripHold) {
+          const secScore = Math.pow(val / 15, 0.72);
+          const loadMult = kg > 0
+            ? (isDeadHang ? 1 + Math.min(1.4, (kg / bw) * 0.9) : 1 + Math.min(1.4, (kg / bw) * 0.55))
+            : 1.0;
+          const exMult = /farmer/.test(lower) ? 1.24 : /pinch/.test(lower) ? 1.18 : 1.12;
+          pl = Math.max(4, Math.round(sets * secScore * 5.2 * rpeMult * loadMult * exMult));
+          w = /farmer/.test(lower)
+            ? { STR: 0.36, AGI: 0.10, END: 0.28, CNS: 0.16, SPI: 0.10 }
+            : { STR: 0.32, AGI: 0.12, END: 0.24, CNS: 0.22, SPI: 0.10 };
+        } else {
+          pl = Math.max(3, Math.round(sets * Math.pow(val, 0.45) * 1.45 * rpeMult));
+          w = { STR: 0.22, AGI: 0.14, END: 0.38, CNS: 0.14, SPI: 0.12 };
+        }
+
+        const totalXp = Math.max(10, Math.round(pl * 2.7));
+        const xp = {};
+        STAT_KEYS.forEach(k => { xp[k] = Math.round(totalXp * w[k]); });
+        return { sets, reps: val, rpe, kg, pl, totalXp, xp, isWeightedCali: isDeadHang };
+      };
+    }
+
+    // 5. Pasek szybkiego dorzucania ćwiczeń chwytu do Własnych Planów + etykieta „Czas (s)”
+    function ensureQuickAddGripPanelInPlans() {
+      const plansTab = document.getElementById('tab-plans');
+      if (!plansTab) return;
+
+      let card = document.getElementById('quickGripAddCard');
+      if (!card) {
+        card = document.createElement('div');
+        card.id = 'quickGripAddCard';
+        card.className = 'card';
+        card.style.cssText = 'margin-bottom:16px; border-color:rgba(255, 107, 0, 0.45);';
+        plansTab.prepend(card);
+      }
+
+      const customPlans = Array.isArray(state.customPlans) ? state.customPlans : [];
+      const prevSelected = document.getElementById('quickGripTargetPlan')?.value || (customPlans[0]?.id || '');
+
+      if (!customPlans.length) {
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div class="card-title" style="font-size:0.95rem;">✊ Szybkie dodawanie ćwiczeń chwytu do Własnego Planu</div>
+              <div class="card-sub">Stwórz własny plan lub sklonuj „✊ Żelazny Chwyt” poniżej, aby dorzucać ćwiczenia 1 kliknięciem.</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-gold" onclick="copyBuiltinPlanToCustom('builtin_grip_iron')">📋 Sklonuj plan Chwytu</button>
+          </div>
+        `;
+        return;
+      }
+
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <div>
+            <div class="card-title" style="font-size:0.95rem;">✊ Dorzuć ćwiczenie chwytu do Własnego Planu</div>
+            <div class="card-sub">Wybierz swój plan i kliknij ćwiczenie, aby dopisać je na koniec listy.</div>
+          </div>
+          <select id="quickGripTargetPlan" class="select" style="width:auto; min-width:190px; min-height:36px;">
+            ${customPlans.map(p => `<option value="${esc(p.id)}" ${p.id === prevSelected ? 'selected' : ''}>⭐ ${esc(p.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:7px;">
+          ${Object.entries(GRIP_EXERCISES_CATALOG).map(([key, ex]) => `
+            <button type="button" class="btn btn-sm btn-orange" onclick="quickAddGripExerciseToPlan('${key}')">+ ${esc(ex.label)}</button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function quickAddGripExerciseToPlan(gripKey) {
+      const ex = GRIP_EXERCISES_CATALOG[gripKey];
+      const planId = document.getElementById('quickGripTargetPlan')?.value;
+      const plan = (state.customPlans || []).find(p => p.id === planId);
+      if (!ex || !plan) return;
+
+      if (!Array.isArray(plan.exercises)) plan.exercises = [];
+      plan.exercises.push({
+        name: ex.planName,
+        sets: ex.sets,
+        load: ex.load
+      });
+
+      saveState();
+      renderPlans();
+      showToast(`✅ Dodano „${ex.planName}” do planu „${plan.name}”!`, 'gold');
+    }
+
+    const _origRenderPlansGrip = renderPlans;
+    renderPlans = function () {
+      _origRenderPlansGrip();
+      ensureQuickAddGripPanelInPlans();
+
+      // Zamiana etykiety „Powt.” na „Czas (s)” dla holdów i spaceru farmera na karcie planu
+      document.querySelectorAll('#tab-plans .plan-ex-check-item').forEach(row => {
+        const title = row.querySelector('.plan-ex-title')?.textContent || '';
+        if (/dead hang|pinch grip|farmer walk/i.test(title)) {
+          const labels = row.querySelectorAll('.plan-mini-field span');
+          if (labels[1]) labels[1].textContent = 'Czas (s)';
+        }
+      });
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      ensureGripPresetOption();
+      const currentPreset = document.getElementById('manualActivityPreset')?.value || 'gym';
+      renderExerciseTypeChips(currentPreset);
+      syncManualStepVisibility();
+      updateManualRewardPreview();
+      renderPlans();
+    });
+
   </script>
 </body>
 
