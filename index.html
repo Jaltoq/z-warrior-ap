@@ -14041,6 +14041,662 @@
     window.addEventListener('DOMContentLoaded', () => {
       if (typeof renderZfxControlsBar === 'function') renderZfxControlsBar();
     });
+    // =========================================================================
+    // 10U. PODKRĘCENIE PROGÓW GÓRY CIAŁA (ŁAWKA / PODCIĄGANIE / DIPY: SSJ -> UI)
+    // =========================================================================
+    const UPPER_BODY_ELITE_PATCH = {
+      ssj: { bench: 1.55, weightedPullups: 0.70, weightedDips: 0.95 },
+      ssj2: { bench: 1.70, weightedPullups: 0.85, weightedDips: 1.15 },
+      ssj3: { bench: 1.85, weightedPullups: 1.00, weightedDips: 1.30 },
+      ssjg: { bench: 2.00, weightedPullups: 1.15, weightedDips: 1.45 },
+      ssjb: { bench: 2.15, weightedPullups: 1.25, weightedDips: 1.60 },
+      ui: { bench: 2.35, weightedPullups: 1.40, weightedDips: 1.80 }
+    };
+
+    Object.entries(UPPER_BODY_ELITE_PATCH).forEach(([id, patch]) => {
+      if (typeof ELITE_SAIYAN_RANKS !== 'undefined' && ELITE_SAIYAN_RANKS[id]?.strength) {
+        Object.assign(ELITE_SAIYAN_RANKS[id].strength, patch);
+      }
+      if (typeof STRENGTH_RANK_GATES !== 'undefined' && STRENGTH_RANK_GATES[id]) {
+        Object.assign(STRENGTH_RANK_GATES[id], patch);
+      }
+    });
+
+    if (Array.isArray(TRANSFORMATIONS)) {
+      const descFixes = {
+        ssjg: 'Boska szkarłatna Ki. 75 000 PL, 320 sesji, 6 skilli poz. 8+ (w tym Planche, Front Lever, Human Flag), ławka 2× BW, podciąganie +115% BW, sprint ≤11.00 s i 100% SSJ3 Stabilny.',
+        ui: 'Szczyt ludzkich możliwości. 145 000 PL, 650 sesji, komplet 8/8 skilli na poz. 10, przysiad 3× BW, dipy +180% BW, sprint ≤10.50 s i 100% SSJ Blue Evolved.'
+      };
+      TRANSFORMATIONS.forEach(t => {
+        if (descFixes[t.id]) t.desc = descFixes[t.id];
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkNewTransformationUnlocks(true);
+      renderAll();
+    });
+    // =========================================================================
+    // 10V. ULEPSZONA AURA ANIME (JĘZYKI KI, ADDITIVE GLOW, BŁYSKAWICE 2.0)
+    // =========================================================================
+    const ZFX_AURA_V2_PROFILES = {
+      base: {
+        style: 'calm',
+        accent: '#38bdf8',
+        outer: 'rgba(56, 189, 248, 0.52)',
+        mid: 'rgba(125, 211, 252, 0.45)',
+        core: 'rgba(224, 242, 254, 0.72)',
+        rimGlow: 'rgba(56, 189, 248, 0.24)',
+        sparks: ['#bae6fd', '#38bdf8', '#f8fafc'],
+        flames: 14,
+        streaks: 10,
+        motes: 18,
+        speed: 44,
+        lightning: false,
+        stars: false
+      },
+      kaioken: {
+        style: 'fierce',
+        accent: '#ef4444',
+        outer: 'rgba(220, 38, 38, 0.72)',
+        mid: 'rgba(249, 115, 22, 0.62)',
+        core: 'rgba(254, 215, 170, 0.85)',
+        rimGlow: 'rgba(239, 68, 68, 0.46)',
+        sparks: ['#fca5a5', '#ef4444', '#fb923c', '#fff7ed'],
+        flames: 28,
+        streaks: 22,
+        motes: 30,
+        speed: 118,
+        lightning: false,
+        stars: false
+      },
+      ssj: {
+        style: 'fierce',
+        accent: '#facc15',
+        outer: 'rgba(234, 179, 8, 0.68)',
+        mid: 'rgba(250, 204, 21, 0.64)',
+        core: 'rgba(254, 249, 195, 0.90)',
+        rimGlow: 'rgba(250, 204, 21, 0.42)',
+        sparks: ['#fef08a', '#facc15', '#f59e0b', '#ffffff'],
+        flames: 28,
+        streaks: 20,
+        motes: 28,
+        speed: 105,
+        lightning: false,
+        stars: false
+      },
+      ssj2: {
+        style: 'fierce',
+        accent: '#fde047',
+        outer: 'rgba(250, 204, 21, 0.72)',
+        mid: 'rgba(253, 224, 71, 0.68)',
+        core: 'rgba(255, 255, 255, 0.92)',
+        rimGlow: 'rgba(250, 204, 21, 0.50)',
+        sparks: ['#fef08a', '#7dd3fc', '#ffffff', '#facc15'],
+        flames: 32,
+        streaks: 26,
+        motes: 34,
+        speed: 132,
+        lightning: true,
+        boltColor: '#38bdf8',
+        boltRate: 0.72,
+        stars: false
+      },
+      ssj3: {
+        style: 'fierce',
+        accent: '#f59e0b',
+        outer: 'rgba(245, 158, 11, 0.76)',
+        mid: 'rgba(251, 191, 36, 0.72)',
+        core: 'rgba(254, 252, 232, 0.94)',
+        rimGlow: 'rgba(245, 158, 11, 0.56)',
+        sparks: ['#fde047', '#fbbf24', '#ffffff', '#93c5fd'],
+        flames: 38,
+        streaks: 30,
+        motes: 40,
+        speed: 152,
+        lightning: true,
+        boltColor: '#7dd3fc',
+        boltRate: 0.48,
+        stars: false
+      },
+      ssjg: {
+        style: 'godfire',
+        accent: '#f43f5e',
+        outer: 'rgba(225, 29, 72, 0.70)',
+        mid: 'rgba(251, 113, 133, 0.62)',
+        core: 'rgba(254, 215, 170, 0.88)',
+        rimGlow: 'rgba(244, 63, 94, 0.46)',
+        sparks: ['#fda4af', '#fb923c', '#f43f5e', '#fff1f2'],
+        flames: 30,
+        streaks: 16,
+        motes: 34,
+        speed: 82,
+        lightning: false,
+        stars: false
+      },
+      ssjb: {
+        style: 'divine',
+        accent: '#38bdf8',
+        outer: 'rgba(2, 132, 199, 0.72)',
+        mid: 'rgba(56, 189, 248, 0.66)',
+        core: 'rgba(224, 242, 254, 0.94)',
+        rimGlow: 'rgba(56, 189, 248, 0.50)',
+        sparks: ['#bae6fd', '#38bdf8', '#ffffff', '#7dd3fc'],
+        flames: 32,
+        streaks: 28,
+        motes: 34,
+        speed: 122,
+        lightning: true,
+        boltColor: '#bae6fd',
+        boltRate: 0.95,
+        stars: true
+      },
+      ui: {
+        style: 'instinct',
+        accent: '#e2e8f0',
+        outer: 'rgba(139, 92, 246, 0.50)',
+        mid: 'rgba(186, 230, 253, 0.62)',
+        core: 'rgba(255, 255, 255, 0.92)',
+        rimGlow: 'rgba(226, 232, 240, 0.48)',
+        sparks: ['#ffffff', '#e0f2fe', '#ddd6fe', '#bae6fd'],
+        flames: 26,
+        streaks: 18,
+        motes: 38,
+        speed: 62,
+        lightning: false,
+        stars: true
+      }
+    };
+
+    function injectZfxAuraV2Styles() {
+      if (document.getElementById('zfxAuraV2Css')) return;
+      const style = document.createElement('style');
+      style.id = 'zfxAuraV2Css';
+      style.textContent = `
+        @keyframes zfxHudAuraBreathe {
+          0%, 100% {
+            box-shadow: inset 0 0 34px -16px var(--zfx-glow, rgba(56, 189, 248, 0.35)),
+                        0 0 24px -12px var(--zfx-glow, rgba(56, 189, 248, 0.35));
+          }
+          50% {
+            box-shadow: inset 0 0 48px -12px var(--zfx-glow, rgba(56, 189, 248, 0.52)),
+                        0 0 38px -10px var(--zfx-glow, rgba(56, 189, 248, 0.52));
+          }
+        }
+        .zfx-hud-host.zfx-aura-on {
+          border-color: var(--zfx-accent, var(--border-light)) !important;
+          animation: zfxHudAuraBreathe 3.2s ease-in-out infinite;
+        }
+        #zfxAuraCanvas {
+          opacity: 1 !important;
+          mix-blend-mode: screen;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function createBranchingBoltPath(x1, y1, x2, y2, jitterScale = 22) {
+      const segments = [];
+      const steps = 7;
+      let px = x1, py = y1;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const spread = i === steps ? 0 : Math.sin(t * Math.PI) * jitterScale;
+        const nx = x1 + (x2 - x1) * t + (Math.random() - 0.5) * spread;
+        const ny = y1 + (y2 - y1) * t + (Math.random() - 0.5) * spread * 0.7;
+        segments.push({ x1: px, y1: py, x2: nx, y2: ny, w: 1.55 });
+
+        // Boczna odnoga błyskawicy
+        if (i >= 2 && i <= steps - 2 && Math.random() < 0.42) {
+          const bx = nx + (Math.random() - 0.5) * 44;
+          const by = ny + (Math.random() - 0.3) * 38;
+          segments.push({ x1: nx, y1: ny, x2: bx, y2: by, w: 0.85 });
+        }
+        px = nx;
+        py = ny;
+      }
+      return segments;
+    }
+
+    function renderAnimeBoltSegments(ctx, segments, color, alpha, widthMult = 1) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // 1. Szeroka poświata
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha * 0.28;
+      ctx.beginPath();
+      for (const s of segments) {
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+      }
+      ctx.lineWidth = 6.2 * widthMult;
+      ctx.stroke();
+
+      // 2. Nasycony rdzeń koloru
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.lineWidth = 2.4 * widthMult;
+      ctx.stroke();
+
+      // 3. Czysty biały środek wyładowania
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = alpha * 0.96;
+      ctx.lineWidth = 1.05 * widthMult;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Ulepszenie błyskawic także dla pełnoekranowej animacji zmiany transformacji
+    drawZfxLightningBolt = function (ctx, x1, y1, x2, y2, color, lineWidth = 1.6) {
+      const segs = createBranchingBoltPath(x1, y1, x2, y2, 30);
+      renderAnimeBoltSegments(ctx, segs, color || '#7dd3fc', 0.95, Math.max(0.85, lineWidth * 0.65));
+    };
+
+    function drawAnimeKiFlame(ctx, x, y, w, h, sway, outerColor, midColor, coreColor, alpha, style) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (style === 'instinct') {
+        // Jedwabista, falująca wstęga ciepła Ultra Instynktu
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.35);
+        ctx.bezierCurveTo(-w * 0.85 + sway, -h * 0.1, w * 0.75 - sway * 0.8, -h * 0.55, sway * 0.9, -h);
+        ctx.strokeStyle = outerColor;
+        ctx.lineWidth = w * 0.95;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = alpha * 0.34;
+        ctx.stroke();
+
+        ctx.strokeStyle = midColor;
+        ctx.lineWidth = w * 0.42;
+        ctx.globalAlpha = alpha * 0.52;
+        ctx.stroke();
+
+        ctx.strokeStyle = coreColor;
+        ctx.lineWidth = w * 0.14;
+        ctx.globalAlpha = alpha * 0.65;
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      const sharp = style === 'fierce' || style === 'divine';
+      const tipX = sway * (sharp ? 0.75 : 1.15);
+
+      // Warstwa 1: Zewnętrzny język Ki
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.38);
+      ctx.bezierCurveTo(-w, h * 0.12, -w * (sharp ? 0.62 : 0.85) + sway * 0.45, -h * 0.36, tipX, -h);
+      ctx.bezierCurveTo(w * (sharp ? 0.62 : 0.85) + sway * 0.45, -h * 0.36, w, h * 0.12, 0, h * 0.38);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, h * 0.38, tipX, -h);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.24, outerColor);
+      grad.addColorStop(0.68, midColor);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Warstwa 2: Rozgrzany jasny rdzeń
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.22);
+      ctx.bezierCurveTo(-w * 0.44, h * 0.04, -w * 0.28 + sway * 0.35, -h * 0.24, tipX * 0.82, -h * 0.74);
+      ctx.bezierCurveTo(w * 0.28 + sway * 0.35, -h * 0.24, w * 0.44, h * 0.04, 0, h * 0.22);
+      ctx.closePath();
+
+      const coreGrad = ctx.createLinearGradient(0, h * 0.22, tipX * 0.82, -h * 0.74);
+      coreGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      coreGrad.addColorStop(0.35, coreColor);
+      coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.fillStyle = coreGrad;
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawFourPointSparkle(ctx, x, y, r, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 2.1);
+      ctx.quadraticCurveTo(0, 0, r * 2.1, 0);
+      ctx.quadraticCurveTo(0, 0, 0, r * 2.1);
+      ctx.quadraticCurveTo(0, 0, -r * 2.1, 0);
+      ctx.quadraticCurveTo(0, 0, 0, -r * 2.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (typeof ZAuraEngine !== 'undefined' && ZAuraEngine) {
+      if (ZAuraEngine.rafId) {
+        cancelAnimationFrame(ZAuraEngine.rafId);
+        ZAuraEngine.rafId = null;
+      }
+
+      Object.assign(ZAuraEngine, {
+        flames: [],
+        streaks: [],
+        motes: [],
+        bolts: [],
+        lastFrameTime: 0,
+        nextBoltIn: 0.5,
+        masteryBoost: 1,
+
+        getProfile() {
+          return ZFX_AURA_V2_PROFILES[this.formId] || ZFX_AURA_V2_PROFILES.base;
+        },
+
+        pickPerimeterX(centerBias = 0.26) {
+          if (Math.random() < centerBias) return Math.random() * this.w;
+          const sideWidth = Math.max(46, this.w * 0.22);
+          return Math.random() < 0.5
+            ? Math.random() * sideWidth
+            : this.w - Math.random() * sideWidth;
+        },
+
+        spawnFlame(initial = false) {
+          const prof = this.getProfile();
+          const onSide = Math.random() < 0.56;
+          const x = onSide
+            ? (Math.random() < 0.5 ? 6 + Math.random() * Math.min(72, this.w * 0.16) : this.w - 6 - Math.random() * Math.min(72, this.w * 0.16))
+            : this.w * (0.08 + Math.random() * 0.84);
+
+          const maxLife = 0.85 + Math.random() * 1.15;
+          return {
+            x,
+            y: initial ? this.h * (0.25 + Math.random() * 0.8) : (onSide ? this.h * (0.45 + Math.random() * 0.65) : this.h + 18 + Math.random() * 24),
+            w: (onSide ? 14 : 20) + Math.random() * (prof.style === 'instinct' ? 22 : 26),
+            h: (onSide ? 42 : 55) + Math.random() * 78,
+            vy: prof.speed * (0.7 + Math.random() * 0.85),
+            vx: (Math.random() - 0.5) * 14,
+            phase: Math.random() * Math.PI * 2,
+            swayAmp: 6 + Math.random() * 14,
+            swayFreq: 3.2 + Math.random() * 3.8,
+            alpha: (onSide ? 0.34 : 0.26) + Math.random() * 0.24,
+            life: initial ? Math.random() * maxLife : 0,
+            maxLife
+          };
+        },
+
+        spawnStreak(initial = false) {
+          const prof = this.getProfile();
+          const maxLife = 0.55 + Math.random() * 0.75;
+          return {
+            x: this.pickPerimeterX(0.28),
+            y: initial ? Math.random() * this.h : this.h + Math.random() * 30,
+            len: 24 + Math.random() * 52,
+            vy: prof.speed * (1.8 + Math.random() * 1.5),
+            w: 0.9 + Math.random() * 1.4,
+            alpha: 0.22 + Math.random() * 0.42,
+            color: prof.sparks[Math.floor(Math.random() * prof.sparks.length)],
+            life: initial ? Math.random() * maxLife : 0,
+            maxLife
+          };
+        },
+
+        spawnMote(initial = false) {
+          const prof = this.getProfile();
+          const maxLife = 1.1 + Math.random() * 1.6;
+          return {
+            x: this.pickPerimeterX(0.36),
+            y: initial ? Math.random() * this.h : this.h + Math.random() * 20,
+            vx: (Math.random() - 0.5) * 26,
+            vy: -(prof.speed * (0.55 + Math.random() * 0.95)),
+            r: 1.2 + Math.random() * 2.5,
+            isStar: prof.stars && Math.random() < 0.38,
+            color: prof.sparks[Math.floor(Math.random() * prof.sparks.length)],
+            alpha: 0.35 + Math.random() * 0.55,
+            phase: Math.random() * Math.PI * 2,
+            life: initial ? Math.random() * maxLife : 0,
+            maxLife
+          };
+        },
+
+        syncPools() {
+          const prof = this.getProfile();
+          const boost = this.masteryBoost || 1;
+          const targetFlames = Math.round(prof.flames * boost);
+          const targetStreaks = Math.round(prof.streaks * boost);
+          const targetMotes = Math.round(prof.motes * boost);
+
+          while (this.flames.length < targetFlames) this.flames.push(this.spawnFlame(true));
+          if (this.flames.length > targetFlames) this.flames.length = targetFlames;
+
+          while (this.streaks.length < targetStreaks) this.streaks.push(this.spawnStreak(true));
+          if (this.streaks.length > targetStreaks) this.streaks.length = targetStreaks;
+
+          while (this.motes.length < targetMotes) this.motes.push(this.spawnMote(true));
+          if (this.motes.length > targetMotes) this.motes.length = targetMotes;
+        },
+
+        mount(hostEl, formId) {
+          injectZfxAuraV2Styles();
+          if (!hostEl) return;
+
+          const nextForm = ZFX_AURA_V2_PROFILES[formId] ? formId : 'base';
+          const formChanged = this.formId !== nextForm;
+          this.host = hostEl;
+          this.formId = nextForm;
+
+          const prof = this.getProfile();
+          const mastery = typeof getFormMasteryStatus === 'function' ? getFormMasteryStatus(this.formId) : null;
+          this.masteryBoost = mastery
+            ? (mastery.isMastered ? 1.18 : 0.85 + (mastery.stageIdx * 0.08))
+            : 1;
+
+          hostEl.classList.add('zfx-hud-host');
+          hostEl.style.setProperty('--zfx-glow', prof.rimGlow);
+          hostEl.style.setProperty('--zfx-accent', prof.accent);
+          hostEl.classList.toggle('zfx-aura-on', zfxPrefs.aura);
+
+          let canvas = document.getElementById('zfxAuraCanvas');
+          if (!canvas) {
+            canvas = document.createElement('canvas');
+            canvas.id = 'zfxAuraCanvas';
+            hostEl.prepend(canvas);
+          }
+          this.canvas = canvas;
+          this.ctx = canvas.getContext('2d');
+          canvas.style.display = zfxPrefs.aura ? 'block' : 'none';
+
+          this.resize();
+          if (formChanged) {
+            this.flames = [];
+            this.streaks = [];
+            this.motes = [];
+            this.bolts = [];
+          }
+          this.syncPools();
+
+          if (zfxPrefs.aura && !this.rafId) {
+            this.lastFrameTime = performance.now();
+            this.loop();
+          } else if (!zfxPrefs.aura && this.rafId) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+          }
+        },
+
+        loop() {
+          if (!zfxPrefs.aura || !this.ctx || !this.canvas) {
+            this.rafId = null;
+            return;
+          }
+          const now = performance.now();
+          if (document.hidden) {
+            this.lastFrameTime = now;
+            this.rafId = requestAnimationFrame(() => this.loop());
+            return;
+          }
+
+          const dt = Math.min(0.05, Math.max(0.004, (now - (this.lastFrameTime || now)) / 1000));
+          this.lastFrameTime = now;
+          const tSec = now * 0.001;
+
+          this.resize();
+          const ctx = this.ctx;
+          const prof = this.getProfile();
+          const W = this.w, H = this.h;
+
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.clearRect(0, 0, W, H);
+
+          // Warstwa 1: Oddychająca poświata Ki u dołu i przy krawędziach (środek zostaje czysty)
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const breathe = 0.78 + Math.sin(tSec * 2.8) * 0.22;
+
+          const bottomGrad = ctx.createLinearGradient(0, H, 0, H * 0.22);
+          bottomGrad.addColorStop(0, prof.rimGlow);
+          bottomGrad.addColorStop(0.55, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 0.65 * breathe;
+          ctx.fillStyle = bottomGrad;
+          ctx.fillRect(0, 0, W, H);
+
+          const sideW = Math.min(115, W * 0.26);
+          const leftGrad = ctx.createLinearGradient(0, 0, sideW, 0);
+          leftGrad.addColorStop(0, prof.rimGlow);
+          leftGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 0.42 * breathe;
+          ctx.fillStyle = leftGrad;
+          ctx.fillRect(0, 0, sideW, H);
+
+          const rightGrad = ctx.createLinearGradient(W, 0, W - sideW, 0);
+          rightGrad.addColorStop(0, prof.rimGlow);
+          rightGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rightGrad;
+          ctx.fillRect(W - sideW, 0, sideW, H);
+
+          // Warstwa 2: Falujące języki energii / wstęgi Ki
+          for (let i = 0; i < this.flames.length; i++) {
+            const f = this.flames[i];
+            f.life += dt;
+            f.y -= f.vy * dt;
+            f.x += f.vx * dt;
+
+            if (f.life >= f.maxLife || f.y + f.h < -20) {
+              this.flames[i] = this.spawnFlame(false);
+              continue;
+            }
+            const progress = f.life / f.maxLife;
+            const env = Math.sin(progress * Math.PI);
+            const sway = Math.sin(tSec * f.swayFreq + f.phase) * f.swayAmp;
+
+            drawAnimeKiFlame(
+              ctx, f.x, f.y,
+              f.w * (1 - progress * 0.28),
+              f.h * (0.85 + progress * 0.35),
+              sway,
+              prof.outer, prof.mid, prof.core,
+              f.alpha * env,
+              prof.style
+            );
+          }
+
+          // Warstwa 3: Pionowe smugi prędkości Ki
+          for (let i = 0; i < this.streaks.length; i++) {
+            const s = this.streaks[i];
+            s.life += dt;
+            s.y -= s.vy * dt;
+            if (s.life >= s.maxLife || s.y + s.len < 0) {
+              this.streaks[i] = this.spawnStreak(false);
+              continue;
+            }
+            const env = Math.sin((s.life / s.maxLife) * Math.PI);
+            const sg = ctx.createLinearGradient(s.x, s.y + s.len, s.x, s.y);
+            sg.addColorStop(0, 'rgba(0,0,0,0)');
+            sg.addColorStop(0.5, s.color);
+            sg.addColorStop(1, 'rgba(0,0,0,0)');
+
+            ctx.strokeStyle = sg;
+            ctx.lineWidth = s.w;
+            ctx.globalAlpha = s.alpha * env;
+            ctx.beginPath();
+            ctx.moveTo(s.x, s.y + s.len);
+            ctx.lineTo(s.x, s.y);
+            ctx.stroke();
+          }
+
+          // Warstwa 4: Iskry Ki / gwiezdne rozbłyski (SSJB & Ultra Instynkt)
+          for (let i = 0; i < this.motes.length; i++) {
+            const m = this.motes[i];
+            m.life += dt;
+            m.x += (m.vx + Math.sin(tSec * 4 + m.phase) * 16) * dt;
+            m.y += m.vy * dt;
+
+            if (m.life >= m.maxLife || m.y < -16 || m.x < -16 || m.x > W + 16) {
+              this.motes[i] = this.spawnMote(false);
+              continue;
+            }
+            const env = Math.sin((m.life / m.maxLife) * Math.PI);
+            const a = m.alpha * env;
+
+            if (m.isStar) {
+              const twinkle = 0.7 + 0.3 * Math.sin(tSec * 11 + m.phase);
+              drawFourPointSparkle(ctx, m.x, m.y, m.r * 1.45 * twinkle, m.color, a);
+            } else {
+              // Iskra z delikatnym ogonkiem kierunku ruchu
+              ctx.strokeStyle = m.color;
+              ctx.lineWidth = m.r;
+              ctx.lineCap = 'round';
+              ctx.globalAlpha = a * 0.85;
+              ctx.beginPath();
+              ctx.moveTo(m.x, m.y);
+              ctx.lineTo(m.x - m.vx * 0.045, m.y - m.vy * 0.045);
+              ctx.stroke();
+            }
+          }
+
+          // Warstwa 5: Rozgałęzione wyładowania elektryczne (SSJ2 / SSJ3 / SSJ Blue)
+          if (prof.lightning) {
+            this.nextBoltIn -= dt;
+            if (this.nextBoltIn <= 0) {
+              const rate = prof.boltRate || 0.75;
+              this.nextBoltIn = rate * (0.45 + Math.random() * 1.15);
+              const onLeft = Math.random() < 0.5;
+              const x1 = onLeft ? 8 + Math.random() * 44 : W - 8 - Math.random() * 44;
+              const y1 = 10 + Math.random() * (H * 0.45);
+              const x2 = x1 + (onLeft ? 1 : -1) * (15 + Math.random() * 58);
+              const y2 = Math.min(H - 10, y1 + 48 + Math.random() * 92);
+              this.bolts.push({
+                segments: createBranchingBoltPath(x1, y1, x2, y2, 22),
+                color: prof.boltColor || '#7dd3fc',
+                life: 0,
+                maxLife: 0.16 + Math.random() * 0.10
+              });
+            }
+          }
+
+          for (let i = this.bolts.length - 1; i >= 0; i--) {
+            const b = this.bolts[i];
+            b.life += dt;
+            if (b.life >= b.maxLife) {
+              this.bolts.splice(i, 1);
+              continue;
+            }
+            const fade = Math.pow(1 - b.life / b.maxLife, 1.5);
+            renderAnimeBoltSegments(ctx, b.segments, b.color, fade, 0.85);
+          }
+
+          ctx.restore();
+          this.rafId = requestAnimationFrame(() => this.loop());
+        }
+      });
+
+      // Natychmiastowe odświeżenie jeśli HUD jest już w DOM
+      const grid = document.getElementById('coreStatsGrid');
+      if (grid && grid.parentElement) {
+        ZAuraEngine.mount(grid.parentElement, (typeof state !== 'undefined' && state?.activeTransformationId) || 'base');
+      }
+    }
 
   </script>
 
