@@ -11693,43 +11693,68 @@
       renderAll();
     });
     // =========================================================================
-    // 10Q. PROTOKÓŁ SAJANIN ELITE — REKALIBRACJA WSZYSTKICH RANG (KAIOKEN -> UI)
+    // 10Q. PROTOKÓŁ SAJANIN ELITE — REKALIBRACJA RANG + OBOWIĄZKOWE SKILLE (3/8 -> 8/8)
     // =========================================================================
     const ELITE_SAIYAN_RANKS = {
       kaioken: {
-        desc: 'Pierwszy realny sprawdzian kompletności. Wymaga 12 000 PL, 20 sesji, 2 skilli poz. 3+, solidnych bojów i 100% Formy Bazowej.',
-        req: { STR: 16, AGI: 15, END: 14, CNS: 16, SPI: 15, minSkill: 3, minSkillCount: 2, allowedTrees: null, minLogs: 20, minPl: 12000 },
-        strength: { squat: 1.25, bench: 1.05, deadlift: 1.50, sprint100m: 13.00, weightedPullups: 0.25, weightedDips: 0.35 }
+        desc: 'Pierwszy realny sprawdzian kompletności. 12 000 PL, 20 sesji, 3 skille poz. 4+, solidne boje i 100% Formy Bazowej.',
+        req: { STR: 16, AGI: 15, END: 14, CNS: 16, SPI: 15, minSkill: 4, minSkillCount: 3, allowedTrees: null, minLogs: 20, minPl: 12000 },
+        strength: { squat: 1.25, bench: 1.05, deadlift: 1.50, sprint100m: 13.00, weightedPullups: 0.25, weightedDips: 0.35 },
+        mandatorySkills: []
       },
       ssj: {
-        desc: 'Elitarna hybryda siłowo-szybkościowa. 22 000 PL, 60 sesji, 2 skille poz. 5+, sprint ≤11.90 s, ciężki streetlifting i 100% Kaioken ×10.',
-        req: { STR: 26, AGI: 25, END: 22, CNS: 26, SPI: 25, minSkill: 5, minSkillCount: 2, allowedTrees: null, minLogs: 60, minPl: 22000 },
-        strength: { squat: 1.65, bench: 1.40, deadlift: 2.00, sprint100m: 11.90, weightedPullups: 0.60, weightedDips: 0.85 }
+        desc: 'Elitarna hybryda siłowo-szybkościowa. 22 000 PL, 60 sesji, 4 skille poz. 5+, sprint ≤11.90 s, ciężki streetlifting i 100% Kaioken ×10.',
+        req: { STR: 26, AGI: 25, END: 22, CNS: 26, SPI: 25, minSkill: 5, minSkillCount: 4, allowedTrees: null, minLogs: 60, minPl: 22000 },
+        strength: { squat: 1.65, bench: 1.40, deadlift: 2.00, sprint100m: 11.90, weightedPullups: 0.60, weightedDips: 0.85 },
+        mandatorySkills: []
       },
       ssj2: {
-        desc: 'Wyładowania mocy i żelazna wszechstronność. 35 000 PL, 120 sesji, 3 skille poz. 6+, sprint ≤11.55 s i 100% Full Power SSJ.',
-        req: { STR: 38, AGI: 36, END: 32, CNS: 38, SPI: 36, minSkill: 6, minSkillCount: 3, allowedTrees: null, minLogs: 120, minPl: 35000 },
-        strength: { squat: 1.95, bench: 1.60, deadlift: 2.30, sprint100m: 11.55, weightedPullups: 0.75, weightedDips: 1.05 }
+        desc: 'Wyładowania mocy i żelazna wszechstronność. 35 000 PL, 120 sesji, 5 skilli poz. 6+ (w tym Muscle-Up i Front Lever), sprint ≤11.55 s i 100% Full Power SSJ.',
+        req: { STR: 38, AGI: 36, END: 32, CNS: 38, SPI: 36, minSkill: 6, minSkillCount: 5, allowedTrees: null, minLogs: 120, minPl: 35000 },
+        strength: { squat: 1.95, bench: 1.60, deadlift: 2.30, sprint100m: 11.55, weightedPullups: 0.75, weightedDips: 1.05 },
+        mandatorySkills: [
+          { pattern: /muscle/i },
+          { pattern: /front[\s_-]*lever/i }
+        ]
       },
       ssj3: {
-        desc: 'Potężna burza Ki. 52 000 PL, 200 sesji, 3 skille poz. 7+, przysiad 2.2× BW, martwy 2.6× BW, sprint ≤11.25 s i 100% SSJ2 Mastered.',
-        req: { STR: 52, AGI: 48, END: 44, CNS: 50, SPI: 48, minSkill: 7, minSkillCount: 3, allowedTrees: null, minLogs: 200, minPl: 52000 },
-        strength: { squat: 2.20, bench: 1.75, deadlift: 2.60, sprint100m: 11.25, weightedPullups: 0.90, weightedDips: 1.20 }
+        desc: 'Potężna burza Ki. 52 000 PL, 200 sesji, 5 skilli poz. 7+ (Muscle-Up, Front Lever, Planche), przysiad 2.2× BW, sprint ≤11.25 s i 100% SSJ2 Mastered.',
+        req: { STR: 52, AGI: 48, END: 44, CNS: 50, SPI: 48, minSkill: 7, minSkillCount: 5, allowedTrees: null, minLogs: 200, minPl: 52000 },
+        strength: { squat: 2.20, bench: 1.75, deadlift: 2.60, sprint100m: 11.25, weightedPullups: 0.90, weightedDips: 1.20 },
+        mandatorySkills: [
+          { pattern: /muscle/i },
+          { pattern: /front[\s_-]*lever/i },
+          { pattern: /planche/i }
+        ]
       },
       ssjg: {
-        desc: 'Boska szkarłatna Ki. 75 000 PL, 320 sesji, 4 skille poz. 8+, podciąganie +105% BW, sprint ≤11.00 s i 100% SSJ3 Stabilny.',
-        req: { STR: 66, AGI: 62, END: 58, CNS: 64, SPI: 62, minSkill: 8, minSkillCount: 4, allowedTrees: null, minLogs: 320, minPl: 75000 },
-        strength: { squat: 2.45, bench: 1.90, deadlift: 2.85, sprint100m: 11.00, weightedPullups: 1.05, weightedDips: 1.35 }
+        desc: 'Boska szkarłatna Ki. 75 000 PL, 320 sesji, 6 skilli poz. 8+ (w tym Planche, Front Lever, Human Flag), podciąganie +105% BW, sprint ≤11.00 s i 100% SSJ3 Stabilny.',
+        req: { STR: 66, AGI: 62, END: 58, CNS: 64, SPI: 62, minSkill: 8, minSkillCount: 6, allowedTrees: null, minLogs: 320, minPl: 75000 },
+        strength: { squat: 2.45, bench: 1.90, deadlift: 2.85, sprint100m: 11.00, weightedPullups: 1.05, weightedDips: 1.35 },
+        mandatorySkills: [
+          { pattern: /muscle/i },
+          { pattern: /front[\s_-]*lever/i },
+          { pattern: /planche/i },
+          { pattern: /human[\s_-]*flag|\bflag\b/i }
+        ]
       },
       ssjb: {
-        desc: 'Absolutna kontrola boskiej siły. 105 000 PL, 460 sesji, 5 skilli poz. 9+, martwy 3.1× BW, sprint ≤10.75 s i 100% SSJ God.',
-        req: { STR: 82, AGI: 78, END: 72, CNS: 80, SPI: 78, minSkill: 9, minSkillCount: 5, allowedTrees: null, minLogs: 460, minPl: 105000 },
-        strength: { squat: 2.70, bench: 2.05, deadlift: 3.10, sprint100m: 10.75, weightedPullups: 1.15, weightedDips: 1.50 }
+        desc: 'Absolutna kontrola boskiej siły. 105 000 PL, 460 sesji, 7 skilli poz. 9+ (5 kluczowych figur), martwy 3.1× BW, sprint ≤10.75 s i 100% SSJ God.',
+        req: { STR: 82, AGI: 78, END: 72, CNS: 80, SPI: 78, minSkill: 9, minSkillCount: 7, allowedTrees: null, minLogs: 460, minPl: 105000 },
+        strength: { squat: 2.70, bench: 2.05, deadlift: 3.10, sprint100m: 10.75, weightedPullups: 1.15, weightedDips: 1.50 },
+        mandatorySkills: [
+          { pattern: /muscle/i },
+          { pattern: /front[\s_-]*lever/i },
+          { pattern: /planche/i },
+          { pattern: /human[\s_-]*flag|\bflag\b/i },
+          { pattern: /handstand|stanie na r/i }
+        ]
       },
       ui: {
-        desc: 'Szczyt ludzkich możliwości. 145 000 PL, 650 sesji, 6 skilli poz. 10, przysiad 3× BW, dipy +165% BW, sprint ≤10.50 s i 100% SSJ Blue Evolved.',
-        req: { STR: 100, AGI: 100, END: 95, CNS: 100, SPI: 95, minSkill: 10, minSkillCount: 6, allowedTrees: null, minLogs: 650, minPl: 145000 },
-        strength: { squat: 3.00, bench: 2.25, deadlift: 3.35, sprint100m: 10.50, weightedPullups: 1.30, weightedDips: 1.65 }
+        desc: 'Szczyt ludzkich możliwości. 145 000 PL, 650 sesji, komplet 8/8 skilli na poz. 10, przysiad 3× BW, dipy +165% BW, sprint ≤10.50 s i 100% SSJ Blue Evolved.',
+        req: { STR: 100, AGI: 100, END: 95, CNS: 100, SPI: 95, minSkill: 10, minSkillCount: 8, allowedTrees: null, minLogs: 650, minPl: 145000 },
+        strength: { squat: 3.00, bench: 2.25, deadlift: 3.35, sprint100m: 10.50, weightedPullups: 1.30, weightedDips: 1.65 },
+        mandatorySkills: []
       }
     };
 
@@ -11747,6 +11772,109 @@
         STRENGTH_RANK_GATES[id] = { ...ELITE_SAIYAN_RANKS[id].strength };
       });
     }
+
+    function resolveMandatorySkillChecks(trans, skillLevelsObj) {
+      const cfg = ELITE_SAIYAN_RANKS[trans?.id];
+      if (!cfg || !Array.isArray(cfg.mandatorySkills) || !cfg.mandatorySkills.length) return [];
+      if (!Array.isArray(SKILL_TREES)) return [];
+
+      const levels = skillLevelsObj || state.skillLevels || {};
+      const reqLvl = trans?.req?.minSkill || 0;
+      const seen = new Set();
+      const out = [];
+
+      cfg.mandatorySkills.forEach(rule => {
+        const tree = SKILL_TREES.find(tr =>
+          !seen.has(tr.id) && (rule.pattern.test(String(tr.id || '')) || rule.pattern.test(String(tr.name || '')))
+        );
+        if (!tree) return;
+        seen.add(tree.id);
+
+        const curr = parseInt(levels[tree.id], 10) || 0;
+        const cleanName = typeof cleanSkillTreeName === 'function'
+          ? cleanSkillTreeName(tree.name)
+          : String(tree.name || '').replace(/^\d+\.\s*/, '');
+
+        out.push({
+          id: tree.id,
+          name: cleanName,
+          curr,
+          reqLvl,
+          met: curr >= reqLvl,
+          diff: Math.max(0, reqLvl - curr)
+        });
+      });
+
+      return out;
+    }
+
+    const _origEvaluateTransformationMandatory = evaluateTransformation;
+    evaluateTransformation = function (trans, statsObj) {
+      const res = _origEvaluateTransformationMandatory(trans, statsObj);
+      const mandatoryChecks = resolveMandatorySkillChecks(trans, statsObj?.skillLevels || state.skillLevels);
+      if (!mandatoryChecks.length) {
+        return { ...res, mandatorySkillChecks: [] };
+      }
+
+      const allMet = mandatoryChecks.every(m => m.met);
+      const unlocked = Boolean(res.unlocked && allMet);
+
+      const mandRatio = mandatoryChecks.reduce((acc, m) => acc + Math.min(1, m.curr / Math.max(1, m.reqLvl)), 0) / mandatoryChecks.length;
+      const baseWeight = (res.checks || []).filter(c => c.req > 0).length || 1;
+      let pct = Math.round(((res.pct * baseWeight) + (mandRatio * 100)) / (baseWeight + 1));
+      if (!unlocked && pct >= 100) pct = 99;
+
+      const missingMandatory = mandatoryChecks
+        .filter(m => !m.met)
+        .map(m => `Obowiązkowy skill: ${m.name} poz. ${m.reqLvl}+ (masz ${m.curr})`);
+
+      return {
+        ...res,
+        unlocked,
+        pct,
+        missingList: [...(res.missingList || []), ...missingMandatory],
+        mandatorySkillChecks: mandatoryChecks
+      };
+    };
+
+    const _origRenderTransformationsMandatory = renderTransformations;
+    renderTransformations = function (ev) {
+      _origRenderTransformationsMandatory(ev);
+      const grid = document.getElementById('transformationsGrid');
+      if (!grid) return;
+
+      const cards = grid.querySelectorAll(':scope > article.transform-card');
+      ev.transformations.forEach((t, idx) => {
+        const checks = t.eval.mandatorySkillChecks || [];
+        if (!checks.length) return;
+
+        const card = cards[idx];
+        const body = card && card.children[0];
+        if (!body) return;
+
+        const metCount = checks.filter(m => m.met).length;
+        const block = document.createElement('div');
+        block.style.cssText = 'margin-top:9px; padding-top:9px; border-top:1px dashed var(--border-light);';
+        block.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; font-family:var(--font-mono); font-size:0.68rem;">
+            <span style="color:#c084fc; font-weight:800;">🤸 OBOWIĄZKOWE SKILLE (POZ. ${t.req.minSkill}+)</span>
+            <span style="color:${metCount === checks.length ? '#86efac' : '#fca5a5'}; font-weight:800;">${metCount} / ${checks.length}</span>
+          </div>
+          <div class="req-checklist">
+            ${checks.map(m => {
+          const txt = m.met
+            ? `✅ ${m.name}: poz. ${m.curr} / ${m.reqLvl}`
+            : `❌ ${m.name}: poz. ${m.curr} / ${m.reqLvl} (-${m.diff} poz.)`;
+          return `<div class="req-item ${m.met ? 'met' : 'miss'}"><span>${esc(txt)}</span></div>`;
+        }).join('')}
+          </div>
+        `;
+
+        const firstChecklist = body.querySelector('.req-checklist');
+        if (firstChecklist) firstChecklist.insertAdjacentElement('afterend', block);
+        else body.appendChild(block);
+      });
+    };
 
     window.addEventListener('DOMContentLoaded', () => {
       checkNewTransformationUnlocks(true);
