@@ -11880,6 +11880,2167 @@
       checkNewTransformationUnlocks(true);
       renderAll();
     });
+    // =========================================================================
+    // 10R. ŻYWA AURA HUD, ANIMACJA PL, DŹWIĘKI SCOUTERA I FX TRANSFORMACJI
+    // =========================================================================
+    const ZFX_PREFS_KEY = 'zwarrior_fx_prefs_v1';
+    const zfxPrefs = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(ZFX_PREFS_KEY) || '{}');
+        return {
+          sound: saved.sound !== false,
+          aura: saved.aura !== false
+        };
+      } catch (_) {
+        return { sound: true, aura: true };
+      }
+    })();
+
+    function saveZfxPrefs() {
+      try { localStorage.setItem(ZFX_PREFS_KEY, JSON.stringify(zfxPrefs)); } catch (_) { }
+    }
+
+    const ZFX_AURA_PROFILES = {
+      base: { colors: ['#94a3b8', '#38bdf8', '#e2e8f0'], glow: 'rgba(56, 189, 248, 0.28)', count: 20, speed: 0.55, size: [1.4, 3.0], lightning: false, mode: 'motes', flash: '#38bdf8' },
+      kaioken: { colors: ['#ef4444', '#f97316', '#fca5a5'], glow: 'rgba(239, 68, 68, 0.52)', count: 42, speed: 1.75, size: [2.0, 4.6], lightning: false, mode: 'flames', flash: '#ef4444' },
+      ssj: { colors: ['#facc15', '#fde047', '#f59e0b'], glow: 'rgba(250, 204, 21, 0.52)', count: 44, speed: 1.65, size: [2.0, 4.5], lightning: false, mode: 'flames', flash: '#facc15' },
+      ssj2: { colors: ['#fde047', '#facc15', '#38bdf8'], glow: 'rgba(250, 204, 21, 0.62)', count: 50, speed: 2.15, size: [1.8, 4.2], lightning: true, boltColor: '#7dd3fc', mode: 'sparks', flash: '#fde047' },
+      ssj3: { colors: ['#fbbf24', '#f59e0b', '#fef08a'], glow: 'rgba(245, 158, 11, 0.68)', count: 62, speed: 2.45, size: [2.2, 5.2], lightning: true, boltColor: '#fef08a', mode: 'flames', flash: '#f59e0b' },
+      ssjg: { colors: ['#f43f5e', '#fb7185', '#fb923c'], glow: 'rgba(244, 63, 94, 0.56)', count: 46, speed: 1.35, size: [1.8, 4.4], lightning: false, mode: 'embers', flash: '#f43f5e' },
+      ssjb: { colors: ['#38bdf8', '#0ea5e9', '#e0f2fe'], glow: 'rgba(56, 189, 248, 0.62)', count: 54, speed: 1.90, size: [1.8, 4.4], lightning: true, boltColor: '#bae6fd', mode: 'flames', flash: '#38bdf8' },
+      ui: { colors: ['#f8fafc', '#bae6fd', '#c4b5fd'], glow: 'rgba(226, 232, 240, 0.62)', count: 52, speed: 0.95, size: [1.5, 4.0], lightning: false, mode: 'mist', flash: '#e2e8f0' }
+    };
+
+    // -------------------------------------------------------------------------
+    // 1. CSS DLA AURY, LICZNIKA PL I ANIMACJI TRANSFORMACJI
+    // -------------------------------------------------------------------------
+    function injectZfxStyles() {
+      if (document.getElementById('zfxModuleCss')) return;
+      const style = document.createElement('style');
+      style.id = 'zfxModuleCss';
+      style.textContent = `
+        .zfx-hud-host {
+          position: relative !important;
+          overflow: hidden !important;
+          transition: box-shadow 0.45s ease, border-color 0.45s ease;
+        }
+        .zfx-hud-host > *:not(#zfxAuraCanvas) {
+          position: relative;
+          z-index: 2;
+        }
+        #zfxAuraCanvas {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          pointer-events: none;
+          z-index: 1;
+          opacity: 0.92;
+        }
+        .zfx-hud-host.zfx-aura-on {
+          box-shadow: inset 0 0 38px -18px var(--zfx-glow, rgba(56, 189, 248, 0.35)),
+                      0 0 28px -14px var(--zfx-glow, rgba(56, 189, 248, 0.35)) !important;
+        }
+        .zfx-controls-bar {
+          display: flex;
+          justify-content: flex-end;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+          margin-bottom: 8px;
+        }
+        .zfx-pill-btn {
+          appearance: none;
+          border: 1px solid var(--border-light, rgba(148, 163, 184, 0.25));
+          background: rgba(7, 11, 20, 0.72);
+          color: var(--text-secondary, #cbd5e1);
+          font-family: var(--font-mono, monospace);
+          font-size: 0.66rem;
+          font-weight: 800;
+          padding: 4px 8px;
+          border-radius: 999px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          letter-spacing: 0.03em;
+        }
+        .zfx-pill-btn:hover {
+          border-color: var(--gold, #facc15);
+          color: #fff;
+        }
+        .zfx-pill-btn.active {
+          border-color: rgba(34, 197, 94, 0.55);
+          background: rgba(34, 197, 94, 0.12);
+          color: #86efac;
+        }
+
+        /* Animowany licznik PL */
+        .zfx-pl-rolling {
+          color: #4ade80 !important;
+          text-shadow: 0 0 14px rgba(74, 222, 128, 0.85), 0 0 28px rgba(34, 197, 94, 0.45) !important;
+          transition: color 0.18s ease, text-shadow 0.18s ease;
+        }
+        @keyframes zfxPlShake {
+          0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+          20% { transform: translate3d(-2px, 1px, 0) scale(1.06); }
+          40% { transform: translate3d(2px, -1px, 0) scale(1.08); }
+          60% { transform: translate3d(-2px, -1px, 0) scale(1.05); }
+          80% { transform: translate3d(2px, 1px, 0) scale(1.02); }
+        }
+        .zfx-pl-shake {
+          display: inline-block;
+          animation: zfxPlShake 0.42s ease-out;
+        }
+        @keyframes zfxDeltaPop {
+          0%   { opacity: 0; transform: translateY(8px) scale(0.8); }
+          20%  { opacity: 1; transform: translateY(-2px) scale(1.06); }
+          80%  { opacity: 1; transform: translateY(-12px) scale(1); }
+          100% { opacity: 0; transform: translateY(-22px) scale(0.95); }
+        }
+        .zfx-pl-delta-pop {
+          position: fixed;
+          z-index: 9998;
+          pointer-events: none;
+          font-family: var(--font-mono, monospace);
+          font-size: 0.82rem;
+          font-weight: 900;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: rgba(7, 11, 20, 0.92);
+          border: 1px solid #4ade80;
+          color: #4ade80;
+          box-shadow: 0 0 18px rgba(74, 222, 128, 0.5);
+          animation: zfxDeltaPop 1.35s ease-out forwards;
+        }
+
+        /* Wstrząs aplikacji przy zmianie formy */
+        @keyframes zfxScreenShake {
+          0%, 100% { transform: translate3d(0, 0, 0); }
+          15% { transform: translate3d(-5px, 3px, 0); }
+          30% { transform: translate3d(5px, -4px, 0); }
+          45% { transform: translate3d(-4px, -3px, 0); }
+          60% { transform: translate3d(4px, 3px, 0); }
+          75% { transform: translate3d(-2px, 1px, 0); }
+        }
+        body.zfx-screen-shake {
+          animation: zfxScreenShake 0.38s ease-out;
+        }
+
+        /* Pełnoekranowa animacja zmiany transformacji */
+        #zfxTransformOverlay {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          pointer-events: auto;
+          overflow: hidden;
+          background: radial-gradient(circle at center, var(--tf-bg, rgba(250, 204, 21, 0.25)) 0%, rgba(4, 7, 15, 0.90) 68%);
+          backdrop-filter: blur(4px);
+          opacity: 0;
+          transition: opacity 0.26s ease;
+          cursor: pointer;
+        }
+        #zfxTransformOverlay.open { opacity: 1; }
+        #zfxTransformOverlay.closing { opacity: 0; }
+
+        @keyframes zfxRaysSpin {
+          from { transform: rotate(0deg) scale(1); }
+          to   { transform: rotate(75deg) scale(1.22); }
+        }
+        .zfx-tf-rays {
+          position: absolute;
+          width: 170vmax;
+          height: 170vmax;
+          background: repeating-conic-gradient(
+            from 0deg,
+            transparent 0deg 12deg,
+            var(--tf-ray, rgba(250, 204, 21, 0.22)) 12deg 18deg,
+            transparent 18deg 30deg
+          );
+          animation: zfxRaysSpin 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+          pointer-events: none;
+        }
+
+        @keyframes zfxShockwave {
+          0%   { transform: scale(0.15); opacity: 0.95; border-width: 8px; }
+          100% { transform: scale(3.2);  opacity: 0;    border-width: 1px; }
+        }
+        .zfx-tf-ring {
+          position: absolute;
+          width: 240px;
+          height: 240px;
+          border-radius: 50%;
+          border: 5px solid var(--tf-color, #facc15);
+          box-shadow: 0 0 42px var(--tf-glow, rgba(250, 204, 21, 0.8)), inset 0 0 28px var(--tf-glow, rgba(250, 204, 21, 0.5));
+          animation: zfxShockwave 0.95s cubic-bezier(0.12, 0.8, 0.25, 1) forwards;
+          pointer-events: none;
+        }
+        .zfx-tf-ring.ring-2 {
+          animation-delay: 0.16s;
+          border-color: var(--tf-secondary, #fff);
+        }
+
+        @keyframes zfxFlashPulse {
+          0%   { opacity: 0.72; }
+          100% { opacity: 0; }
+        }
+        .zfx-tf-flash {
+          position: absolute;
+          inset: 0;
+          background: var(--tf-color, #facc15);
+          animation: zfxFlashPulse 0.45s ease-out forwards;
+          pointer-events: none;
+        }
+
+        @keyframes zfxCenterSlam {
+          0%   { opacity: 0; transform: scale(1.65); filter: blur(6px); }
+          28%  { opacity: 1; transform: scale(0.96); filter: blur(0); }
+          45%  { transform: scale(1.02); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        .zfx-tf-core {
+          position: relative;
+          z-index: 3;
+          text-align: center;
+          padding: 22px 26px;
+          max-width: 92vw;
+          animation: zfxCenterSlam 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .zfx-tf-icon {
+          width: 88px;
+          height: 88px;
+          margin: 0 auto 12px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 2.8rem;
+          background: var(--tf-bg, rgba(250, 204, 21, 0.18));
+          border: 2.5px solid var(--tf-color, #facc15);
+          box-shadow: 0 0 42px var(--tf-glow, rgba(250, 204, 21, 0.85)), inset 0 0 22px var(--tf-glow, rgba(250, 204, 21, 0.45));
+        }
+        .zfx-tf-kicker {
+          font-family: var(--font-mono, monospace);
+          font-size: 0.72rem;
+          font-weight: 900;
+          letter-spacing: 0.22em;
+          color: var(--tf-secondary, #e2e8f0);
+          text-transform: uppercase;
+          margin-bottom: 5px;
+          text-shadow: 0 0 12px var(--tf-glow, rgba(250, 204, 21, 0.7));
+        }
+        .zfx-tf-title {
+          font-family: var(--font-display, sans-serif);
+          font-size: clamp(1.55rem, 5.5vw, 2.6rem);
+          font-weight: 900;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          color: #fff;
+          text-shadow: 0 0 24px var(--tf-glow, rgba(250, 204, 21, 0.9)), 0 2px 10px rgba(0, 0, 0, 0.85);
+          margin: 0;
+          line-height: 1.1;
+        }
+        .zfx-tf-sub {
+          margin-top: 8px;
+          font-family: var(--font-mono, monospace);
+          font-size: 0.82rem;
+          font-weight: 800;
+          color: var(--tf-color, #facc15);
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+        }
+        #zfxTransformBoltCanvas {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          pointer-events: none;
+          z-index: 2;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. SYNTEZATOR DŹWIĘKÓW SCOUTERA (WEB AUDIO API — 100% OFFLINE)
+    // -------------------------------------------------------------------------
+    const ZAudio = {
+      ctx: null,
+      ensure() {
+        if (!zfxPrefs.sound) return null;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          if (!this.ctx) this.ctx = new AC();
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return this.ctx;
+        } catch (_) {
+          return null;
+        }
+      },
+      vibrate(pattern) {
+        if (!zfxPrefs.sound) return;
+        try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (_) { }
+      },
+      tone(freq, dur, type = 'sine', vol = 0.07, delay = 0, endFreq = null) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.015, dur * 0.25));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      },
+      noiseBurst(dur, filterFreqStart, filterFreqEnd, vol = 0.08, delay = 0) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.value = 1.6;
+        filter.frequency.setValueAtTime(filterFreqStart, now);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(60, filterFreqEnd), now + dur);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + dur * 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+        src.stop(now + dur + 0.02);
+      },
+      playCheck() {
+        this.tone(880, 0.055, 'triangle', 0.06, 0, 1340);
+        this.vibrate(14);
+      },
+      playScouterTick(progress = 0.5) {
+        const base = 1320 + Math.round(progress * 680) + (Math.random() > 0.5 ? 110 : -70);
+        this.tone(base, 0.032, 'square', 0.024, 0, base * 1.06);
+      },
+      playScouterLock(isBig = false) {
+        this.tone(1180, 0.07, 'sine', 0.06, 0);
+        this.tone(1760, 0.13, 'sine', 0.07, 0.065);
+        if (isBig) {
+          this.tone(95, 0.24, 'sawtooth', 0.06, 0.03, 52);
+          this.tone(2340, 0.18, 'triangle', 0.055, 0.12);
+          this.vibrate([22, 35, 45]);
+        } else {
+          this.vibrate(20);
+        }
+      },
+      playTransform(formId = 'ssj') {
+        const ctx = this.ensure();
+        if (!ctx) return;
+
+        // Głęboki basowy wyrzut Ki + fala powietrza
+        this.tone(52, 0.55, 'sawtooth', 0.09, 0, 138);
+        this.tone(138, 0.55, 'triangle', 0.07, 0.35, 64);
+        this.noiseBurst(0.85, 240, 2600, 0.10, 0.02);
+
+        // Akcent charakterystyczny dla konkretnej formy
+        if (formId === 'kaioken') {
+          this.tone(110, 0.35, 'sawtooth', 0.08, 0.05, 220);
+          this.tone(220, 0.40, 'square', 0.045, 0.16, 165);
+          this.vibrate([35, 25, 70]);
+        } else if (formId === 'ssj2' || formId === 'ssj3') {
+          this.tone(523.25, 0.48, 'triangle', 0.065, 0.08, 1046.5);
+          this.tone(783.99, 0.52, 'sine', 0.055, 0.12);
+          // Trzask błyskawic
+          [0.12, 0.24, 0.39, 0.56].forEach(d => {
+            this.noiseBurst(0.06, 3200, 7500, 0.08, d);
+            this.tone(2800 + Math.random() * 1400, 0.04, 'sawtooth', 0.03, d, 900);
+          });
+          this.vibrate([30, 20, 30, 20, 80]);
+        } else if (formId === 'ssjg' || formId === 'ssjb') {
+          this.tone(440, 0.55, 'sine', 0.06, 0.06, 880);
+          this.tone(659.25, 0.65, 'sine', 0.055, 0.14);
+          this.tone(1318.5, 0.72, 'triangle', 0.045, 0.22);
+          this.vibrate([25, 30, 65]);
+        } else if (formId === 'ui') {
+          this.tone(329.63, 0.95, 'sine', 0.055, 0.05);
+          this.tone(493.88, 1.05, 'sine', 0.05, 0.12);
+          this.tone(987.77, 1.15, 'sine', 0.045, 0.22, 1046.5);
+          this.noiseBurst(1.05, 800, 3600, 0.065, 0.05);
+          this.vibrate([20, 40, 50]);
+        } else {
+          // Base / SSJ
+          this.tone(392, 0.45, 'triangle', 0.065, 0.08, 784);
+          this.tone(587.33, 0.55, 'sine', 0.055, 0.15);
+          this.vibrate([30, 30, 55]);
+        }
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. SILNIK ŻYWEJ AURY CANVAS W SCOUTER HUD
+    // -------------------------------------------------------------------------
+    function drawZfxLightningBolt(ctx, x1, y1, x2, y2, color, lineWidth = 1.6) {
+      const steps = 6;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const jitter = (1 - Math.abs(t - 0.5) * 1.4) * 18;
+        const px = x1 + (x2 - x1) * t + (Math.random() - 0.5) * jitter;
+        const py = y1 + (y2 - y1) * t + (Math.random() - 0.5) * jitter;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const ZAuraEngine = {
+      canvas: null,
+      ctx: null,
+      host: null,
+      formId: 'base',
+      particles: [],
+      rafId: null,
+      w: 0,
+      h: 0,
+      boltTimer: 0,
+
+      mount(hostEl, formId) {
+        if (!hostEl) return;
+        this.host = hostEl;
+        this.formId = ZFX_AURA_PROFILES[formId] ? formId : 'base';
+        const prof = ZFX_AURA_PROFILES[this.formId];
+
+        hostEl.classList.add('zfx-hud-host');
+        hostEl.style.setProperty('--zfx-glow', prof.glow);
+        hostEl.classList.toggle('zfx-aura-on', zfxPrefs.aura);
+
+        let canvas = document.getElementById('zfxAuraCanvas');
+        if (!canvas) {
+          canvas = document.createElement('canvas');
+          canvas.id = 'zfxAuraCanvas';
+          hostEl.prepend(canvas);
+        }
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        canvas.style.display = zfxPrefs.aura ? 'block' : 'none';
+
+        this.resize();
+        this.syncParticleCount();
+
+        if (zfxPrefs.aura && !this.rafId) {
+          this.loop();
+        } else if (!zfxPrefs.aura && this.rafId) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
+      },
+
+      resize() {
+        if (!this.canvas || !this.host) return;
+        const rect = this.host.getBoundingClientRect();
+        const nw = Math.max(100, Math.round(rect.width));
+        const nh = Math.max(100, Math.round(rect.height));
+        if (nw !== this.w || nh !== this.h) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          this.w = nw;
+          this.h = nh;
+          this.canvas.width = Math.round(nw * dpr);
+          this.canvas.height = Math.round(nh * dpr);
+          if (this.ctx) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      },
+
+      spawnParticle(randomY = false) {
+        const prof = ZFX_AURA_PROFILES[this.formId] || ZFX_AURA_PROFILES.base;
+        const minS = prof.size[0], maxS = prof.size[1];
+        // Lekkie skupienie cząsteczek przy krawędziach, żeby tekst w środku był krystalicznie czytelny
+        const edgeBias = Math.random() < 0.62;
+        const x = edgeBias
+          ? (Math.random() < 0.5 ? Math.random() * this.w * 0.24 : this.w * (0.76 + Math.random() * 0.24))
+          : Math.random() * this.w;
+
+        return {
+          x,
+          y: randomY ? Math.random() * this.h : this.h + Math.random() * 24,
+          vx: (Math.random() - 0.5) * (prof.mode === 'sparks' ? 1.1 : 0.45),
+          vy: -(prof.speed * (0.55 + Math.random() * 0.9)),
+          r: minS + Math.random() * (maxS - minS),
+          alpha: 0.22 + Math.random() * 0.58,
+          life: Math.random() * 100,
+          maxLife: 75 + Math.random() * 85,
+          color: prof.colors[Math.floor(Math.random() * prof.colors.length)]
+        };
+      },
+
+      syncParticleCount() {
+        const prof = ZFX_AURA_PROFILES[this.formId] || ZFX_AURA_PROFILES.base;
+        while (this.particles.length < prof.count) {
+          this.particles.push(this.spawnParticle(true));
+        }
+        if (this.particles.length > prof.count) {
+          this.particles.length = prof.count;
+        }
+      },
+
+      loop() {
+        if (!zfxPrefs.aura || !this.ctx || !this.canvas) {
+          this.rafId = null;
+          return;
+        }
+        if (document.hidden) {
+          this.rafId = requestAnimationFrame(() => this.loop());
+          return;
+        }
+
+        this.resize();
+        const ctx = this.ctx;
+        const prof = ZFX_AURA_PROFILES[this.formId] || ZFX_AURA_PROFILES.base;
+        ctx.clearRect(0, 0, this.w, this.h);
+
+        // Delikatna falująca poświata przy dolnej krawędzi HUD
+        const pulse = 0.08 + Math.sin(performance.now() * 0.0032) * 0.035;
+        const grad = ctx.createLinearGradient(0, this.h, 0, this.h * 0.28);
+        grad.addColorStop(0, prof.glow);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.save();
+        ctx.globalAlpha = pulse * 3.2;
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, this.w, this.h);
+        ctx.restore();
+
+        // Cząsteczki Ki
+        for (let i = 0; i < this.particles.length; i++) {
+          const p = this.particles[i];
+          p.life += 1;
+          p.x += p.vx + Math.sin(p.life * 0.09) * (prof.mode === 'mist' ? 0.55 : 0.28);
+          p.y += p.vy;
+
+          if (p.y < -14 || p.life >= p.maxLife || p.x < -20 || p.x > this.w + 20) {
+            this.particles[i] = this.spawnParticle(false);
+            continue;
+          }
+
+          const fade = Math.sin((p.life / p.maxLife) * Math.PI);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(0.85, p.alpha * fade));
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = prof.mode === 'mist' ? 14 : 9;
+
+          if (prof.mode === 'flames') {
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, p.r * 0.72, p.r * 1.9, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Przeskakujące błyskawice (SSJ2 / SSJ3 / SSJ Blue)
+        if (prof.lightning) {
+          this.boltTimer -= 1;
+          if (this.boltTimer <= 0) {
+            this.boltTimer = 26 + Math.floor(Math.random() * 55);
+            const onLeft = Math.random() < 0.5;
+            const x1 = onLeft ? 8 + Math.random() * 48 : this.w - 8 - Math.random() * 48;
+            const y1 = 12 + Math.random() * (this.h * 0.55);
+            const x2 = x1 + (Math.random() - 0.5) * 65;
+            const y2 = y1 + 35 + Math.random() * 75;
+            drawZfxLightningBolt(ctx, x1, y1, x2, y2, prof.boltColor || '#7dd3fc', 1.6);
+          }
+        }
+
+        this.rafId = requestAnimationFrame(() => this.loop());
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 4. NAKRĘCANY LICZNIK POWER LEVELA (SCOUTER ROLL)
+    // -------------------------------------------------------------------------
+    let _zfxLastPl = null;
+    let _zfxPlRaf = null;
+    let _zfxAnimatingTargetPl = null;
+
+    function findHudPowerLevelElement(hudHost, targetPl) {
+      const tagged = document.querySelector('[data-zfx-pl="1"]');
+      if (tagged && document.body.contains(tagged)) return tagged;
+
+      const knownIds = ['hudPowerLevel', 'scouterPowerLevel', 'powerLevelVal', 'hudPlVal', 'powerLevelValue', 'plValue'];
+      for (const id of knownIds) {
+        const el = document.getElementById(id);
+        if (el) {
+          el.dataset.zfxPl = '1';
+          return el;
+        }
+      }
+
+      const targetDigits = String(Math.round(Number(targetPl) || 0));
+      const roots = [hudHost, document.querySelector('header'), document.body].filter(Boolean);
+      for (const root of roots) {
+        const candidates = root.querySelectorAll('strong, span, div, h1, h2');
+        for (const el of candidates) {
+          if (el.children.length > 0) continue;
+          if (el.closest('[id^="tab-"]')) continue;
+          const raw = (el.textContent || '').trim();
+          if (!raw || raw.length > 18) continue;
+          if (!/^[\d\s\u00A0.,]+(PL)?$/i.test(raw)) continue;
+          if (raw.replace(/[^\d]/g, '') === targetDigits) {
+            el.dataset.zfxPl = '1';
+            return el;
+          }
+        }
+      }
+      return null;
+    }
+
+    function spawnPlDeltaPop(targetEl, delta) {
+      if (!targetEl || !delta) return;
+      const rect = targetEl.getBoundingClientRect();
+      if (!rect.width && !rect.height) return;
+
+      const pop = document.createElement('div');
+      pop.className = 'zfx-pl-delta-pop';
+      pop.textContent = `${delta > 0 ? '+' : ''}${delta.toLocaleString('pl-PL')} PL`;
+      if (delta < 0) {
+        pop.style.borderColor = '#f87171';
+        pop.style.color = '#fca5a5';
+      }
+      pop.style.left = `${Math.min(window.innerWidth - 120, Math.max(12, rect.left + rect.width * 0.5 - 35))}px`;
+      pop.style.top = `${Math.max(14, rect.top - 10)}px`;
+      document.body.appendChild(pop);
+      setTimeout(() => pop.remove(), 1400);
+    }
+
+    function animateScouterPowerLevel(hudHost, newPl, forcePreview = false) {
+      const target = Math.round(Number(newPl) || 0);
+      const el = findHudPowerLevelElement(hudHost, target);
+      if (!el) {
+        _zfxLastPl = target;
+        return;
+      }
+
+      if (_zfxLastPl === null && !forcePreview) {
+        _zfxLastPl = target;
+        return;
+      }
+
+      const fromVal = forcePreview ? Math.max(0, target - 420) : _zfxLastPl;
+      if (fromVal === target) return;
+      if (_zfxAnimatingTargetPl === target && !forcePreview) return;
+
+      if (_zfxPlRaf) cancelAnimationFrame(_zfxPlRaf);
+      _zfxAnimatingTargetPl = target;
+      _zfxLastPl = target;
+
+      const delta = target - fromVal;
+      const isBig = Math.abs(delta) >= 120;
+      const hadSuffixPl = /PL$/i.test((el.textContent || '').trim());
+      const duration = Math.min(1150, Math.max(580, 560 + Math.abs(delta) * 0.55));
+      const startTime = performance.now();
+      let lastTickTime = 0;
+
+      el.classList.add('zfx-pl-rolling');
+      if (isBig) {
+        el.classList.remove('zfx-pl-shake');
+        void el.offsetWidth;
+        el.classList.add('zfx-pl-shake');
+      }
+      if (!forcePreview) spawnPlDeltaPop(el, delta);
+
+      const step = (now) => {
+        const progress = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const curr = Math.round(fromVal + delta * eased);
+        el.textContent = curr.toLocaleString('pl-PL') + (hadSuffixPl ? ' PL' : '');
+
+        if (now - lastTickTime > 72 && progress < 0.94) {
+          lastTickTime = now;
+          ZAudio.playScouterTick(progress);
+        }
+
+        if (progress < 1) {
+          _zfxPlRaf = requestAnimationFrame(step);
+        } else {
+          el.textContent = target.toLocaleString('pl-PL') + (hadSuffixPl ? ' PL' : '');
+          _zfxPlRaf = null;
+          _zfxAnimatingTargetPl = null;
+          ZAudio.playScouterLock(isBig);
+          setTimeout(() => {
+            el.classList.remove('zfx-pl-rolling', 'zfx-pl-shake');
+          }, 420);
+        }
+      };
+
+      _zfxPlRaf = requestAnimationFrame(step);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. PEŁNOEKRANOWA ANIMACJA ZMIANY TRANSFORMACJI
+    // -------------------------------------------------------------------------
+    let _zfxTfTimeout = null;
+
+    function closeTransformationFxOverlay() {
+      const ov = document.getElementById('zfxTransformOverlay');
+      if (!ov) return;
+      if (_zfxTfTimeout) { clearTimeout(_zfxTfTimeout); _zfxTfTimeout = null; }
+      ov.classList.add('closing');
+      ov.classList.remove('open');
+      setTimeout(() => ov.remove(), 270);
+    }
+
+    function playTransformationSwitchFx(trans) {
+      if (!trans) return;
+      injectZfxStyles();
+      ZAudio.playTransform(trans.id);
+
+      if (!zfxPrefs.aura) return;
+
+      const existing = document.getElementById('zfxTransformOverlay');
+      if (existing) existing.remove();
+      if (_zfxTfTimeout) clearTimeout(_zfxTfTimeout);
+
+      const prof = ZFX_AURA_PROFILES[trans.id] || ZFX_AURA_PROFILES.ssj;
+      const mastery = typeof getFormMasteryStatus === 'function' ? getFormMasteryStatus(trans.id) : null;
+      const subLabel = mastery
+        ? `${mastery.stageName} • ${mastery.pct}% Mistrzostwa`
+        : (trans.short || trans.name);
+
+      document.body.classList.remove('zfx-screen-shake');
+      void document.body.offsetWidth;
+      document.body.classList.add('zfx-screen-shake');
+      setTimeout(() => document.body.classList.remove('zfx-screen-shake'), 420);
+
+      const ov = document.createElement('div');
+      ov.id = 'zfxTransformOverlay';
+      ov.style.setProperty('--tf-color', trans.color || prof.flash);
+      ov.style.setProperty('--tf-secondary', trans.secondary || '#ffffff');
+      ov.style.setProperty('--tf-glow', trans.glow || prof.glow);
+      ov.style.setProperty('--tf-bg', trans.bg || 'rgba(15, 23, 42, 0.72)');
+      ov.style.setProperty('--tf-ray', prof.glow);
+      ov.onclick = closeTransformationFxOverlay;
+
+      ov.innerHTML = `
+        <div class="zfx-tf-rays"></div>
+        <canvas id="zfxTransformBoltCanvas"></canvas>
+        <div class="zfx-tf-ring"></div>
+        <div class="zfx-tf-ring ring-2"></div>
+        <div class="zfx-tf-flash"></div>
+        <div class="zfx-tf-core">
+          <div class="zfx-tf-icon">${trans.icon || '⚡'}</div>
+          <div class="zfx-tf-kicker">TRANSFORMACJA AKTYWNA</div>
+          <h2 class="zfx-tf-title">${esc(trans.name)}</h2>
+          <div class="zfx-tf-sub">${esc(subLabel)}</div>
+        </div>
+      `;
+
+      document.body.appendChild(ov);
+      requestAnimationFrame(() => ov.classList.add('open'));
+
+      // Błyskawice / wyładowania Ki podczas ekranu zmiany formy
+      const bCanvas = document.getElementById('zfxTransformBoltCanvas');
+      if (bCanvas && (prof.lightning || trans.id === 'kaioken' || trans.id === 'ui')) {
+        bCanvas.width = window.innerWidth;
+        bCanvas.height = window.innerHeight;
+        const bCtx = bCanvas.getContext('2d');
+        let frames = 0;
+        const cx = bCanvas.width / 2;
+        const cy = bCanvas.height / 2;
+        const boltCol = prof.boltColor || trans.color || '#facc15';
+
+        const drawBurst = () => {
+          if (!document.body.contains(bCanvas) || frames > 45) return;
+          frames += 1;
+          bCtx.clearRect(0, 0, bCanvas.width, bCanvas.height);
+          if (frames % 3 === 0) {
+            const count = prof.lightning ? 5 : 2;
+            for (let i = 0; i < count; i++) {
+              const angle = Math.random() * Math.PI * 2;
+              const r1 = 60 + Math.random() * 45;
+              const r2 = Math.min(bCanvas.width, bCanvas.height) * (0.36 + Math.random() * 0.25);
+              drawZfxLightningBolt(
+                bCtx,
+                cx + Math.cos(angle) * r1,
+                cy + Math.sin(angle) * r1,
+                cx + Math.cos(angle + (Math.random() - 0.5) * 0.35) * r2,
+                cy + Math.sin(angle + (Math.random() - 0.5) * 0.35) * r2,
+                boltCol,
+                2.2
+              );
+            }
+          }
+          requestAnimationFrame(drawBurst);
+        };
+        requestAnimationFrame(drawBurst);
+      }
+
+      _zfxTfTimeout = setTimeout(closeTransformationFxOverlay, 1450);
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. PRZEŁĄCZNIKI W HUD ORAZ PODPIĘCIE POD APLIKACJĘ
+    // -------------------------------------------------------------------------
+    function toggleZfxSound() {
+      zfxPrefs.sound = !zfxPrefs.sound;
+      saveZfxPrefs();
+      if (zfxPrefs.sound) ZAudio.playCheck();
+      renderZfxControlsBar();
+      showToast(zfxPrefs.sound ? '🔊 Dźwięki Scoutera i wibracje włączone.' : '🔇 Dźwięki Scoutera wyciszone.', 'cyan');
+    }
+
+    function toggleZfxAura() {
+      zfxPrefs.aura = !zfxPrefs.aura;
+      saveZfxPrefs();
+      const grid = document.getElementById('coreStatsGrid');
+      if (grid && grid.parentElement) {
+        ZAuraEngine.mount(grid.parentElement, state.activeTransformationId || 'base');
+      }
+      renderZfxControlsBar();
+      showToast(zfxPrefs.aura ? '✨ Żywa aura i animacje włączone.' : '🌙 Tryb oszczędny — żywa aura wyłączona.', 'cyan');
+    }
+
+    function previewZfxNow() {
+      const activeId = state.activeTransformationId || 'base';
+      const trans = (Array.isArray(TRANSFORMATIONS) && TRANSFORMATIONS.find(t => t.id === activeId)) || {
+        id: 'base', name: 'Forma Bazowa', short: 'BASE', icon: '🥋', color: '#38bdf8', secondary: '#e2e8f0', glow: 'rgba(56,189,248,0.6)', bg: 'rgba(56,189,248,0.16)'
+      };
+      playTransformationSwitchFx(trans);
+      const grid = document.getElementById('coreStatsGrid');
+      const currPl = typeof getFullEvaluation === 'function' ? getFullEvaluation(state).stats.powerLevel : (_zfxLastPl || 1000);
+      setTimeout(() => {
+        if (grid && grid.parentElement) animateScouterPowerLevel(grid.parentElement, currPl, true);
+      }, 950);
+    }
+
+    function renderZfxControlsBar() {
+      const bar = document.getElementById('zfxControlsBar');
+      if (!bar) return;
+      bar.innerHTML = `
+        <button type="button" class="zfx-pill-btn ${zfxPrefs.sound ? 'active' : ''}" onclick="toggleZfxSound()" title="Włącz lub wycisz dźwięki Scoutera">
+          ${zfxPrefs.sound ? '🔊 SFX: WŁ' : '🔇 SFX: WYŁ'}
+        </button>
+        <button type="button" class="zfx-pill-btn ${zfxPrefs.aura ? 'active' : ''}" onclick="toggleZfxAura()" title="Włącz lub wyłącz żywą aurę i efekty">
+          ${zfxPrefs.aura ? '✨ AURA: WŁ' : '🌙 AURA: WYŁ'}
+        </button>
+        <button type="button" class="zfx-pill-btn" onclick="previewZfxNow()" title="Podgląd animacji transformacji i dźwięku Scoutera">
+          ⚡ Podgląd FX
+        </button>
+      `;
+    }
+
+    // Podpięcie pod renderHud
+    if (typeof renderHud === 'function') {
+      const _origRenderHudZfx = renderHud;
+      renderHud = function (ev) {
+        injectZfxStyles();
+        _origRenderHudZfx(ev);
+
+        const grid = document.getElementById('coreStatsGrid');
+        const hudHost = grid && grid.parentElement;
+        if (!hudHost) return;
+
+        if (!document.getElementById('zfxControlsBar')) {
+          const bar = document.createElement('div');
+          bar.id = 'zfxControlsBar';
+          bar.className = 'zfx-controls-bar';
+          hudHost.prepend(bar);
+        }
+        renderZfxControlsBar();
+
+        const activeId = state.activeTransformationId || 'base';
+        ZAuraEngine.mount(hudHost, activeId);
+
+        const newPl = ev && ev.stats ? ev.stats.powerLevel : null;
+        if (typeof newPl === 'number') {
+          animateScouterPowerLevel(hudHost, newPl, false);
+        }
+      };
+    }
+
+    // Podpięcie pod zmianę aktywnej transformacji
+    if (typeof activateTransformationAura === 'function') {
+      const _origActivateAuraZfx = activateTransformationAura;
+      activateTransformationAura = function (transId) {
+        _origActivateAuraZfx(transId);
+        const trans = Array.isArray(TRANSFORMATIONS) ? TRANSFORMATIONS.find(t => t.id === transId) : null;
+        if (trans) playTransformationSwitchFx(trans);
+      };
+    }
+
+    // Podpięcie dźwięku pod ekran Przebudzenia (nowa ranga / 100% mistrzostwa)
+    if (typeof triggerTransformationAwakening === 'function') {
+      const _origTriggerAwakeningZfx = triggerTransformationAwakening;
+      triggerTransformationAwakening = function (trans) {
+        if (trans) ZAudio.playTransform(trans.id);
+        _origTriggerAwakeningZfx(trans);
+      };
+    }
+    if (typeof triggerMasteryAwakening === 'function') {
+      const _origTriggerMasteryAwakeningZfx = triggerMasteryAwakening;
+      triggerMasteryAwakening = function (trans, status) {
+        if (trans) ZAudio.playTransform(trans.id);
+        _origTriggerMasteryAwakeningZfx(trans, status);
+      };
+    }
+
+    // Subtelne piknięcie Scoutera przy odhaczaniu ćwiczeń w Planach i klikaniu w drzewka Skilli
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.matches('input[type="checkbox"]') && e.target.checked) {
+        ZAudio.playCheck();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('.skill-node, .skill-step, .ball-slot')) {
+        ZAudio.playCheck();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      injectZfxStyles();
+      const grid = document.getElementById('coreStatsGrid');
+      if (grid && grid.parentElement) {
+        ZAuraEngine.mount(grid.parentElement, state?.activeTransformationId || 'base');
+      }
+    });
+    // =========================================================================
+    // 10S. PŁYWAJĄCY MINUTNIK PRZERW + STOPER DO HOLDÓW + KARTA WOJOWNIKA (PNG)
+    // =========================================================================
+    const ZCARD_PREFS_KEY = 'zwarrior_card_prefs_v1';
+
+    function injectTimerAndCardStyles() {
+      if (document.getElementById('zTimerCardCss')) return;
+      const style = document.createElement('style');
+      style.id = 'zTimerCardCss';
+      style.textContent = `
+        /* --- PŁYWAJĄCY MINUTNIK PRZERW + STOPER DO HOLDÓW --- */
+        #zFloatingDock {
+          position: fixed;
+          right: 14px;
+          bottom: 14px;
+          z-index: 9000;
+          font-family: var(--font-sans, system-ui, sans-serif);
+        }
+        .zdock-pill {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 9px 14px;
+          border-radius: 999px;
+          border: 1.5px solid rgba(56, 189, 248, 0.55);
+          background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(7, 11, 20, 0.98));
+          color: #fff;
+          font-family: var(--font-mono, monospace);
+          font-size: 0.78rem;
+          font-weight: 800;
+          cursor: pointer;
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px -6px rgba(56, 189, 248, 0.55);
+          transition: transform 0.18s ease, border-color 0.2s ease;
+        }
+        .zdock-pill:hover { transform: translateY(-2px); border-color: var(--gold, #facc15); }
+        .zdock-pill.running-rest {
+          border-color: #f97316;
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 22px -4px rgba(249, 115, 22, 0.7);
+        }
+        .zdock-pill.running-hold {
+          border-color: #4ade80;
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 22px -4px rgba(74, 222, 128, 0.7);
+        }
+        .zdock-panel {
+          width: min(330px, calc(100vw - 24px));
+          border-radius: 16px;
+          border: 1.5px solid rgba(56, 189, 248, 0.45);
+          background: linear-gradient(180deg, rgba(15, 23, 42, 0.98), rgba(7, 11, 20, 0.99));
+          box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 26px -10px rgba(56, 189, 248, 0.45);
+          padding: 12px;
+          backdrop-filter: blur(10px);
+        }
+        .zdock-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 6px;
+          margin-bottom: 9px;
+        }
+        .zdock-tabs {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 5px;
+          flex: 1;
+        }
+        .zdock-tab {
+          border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+          background: rgba(7, 11, 20, 0.75);
+          color: var(--text-muted, #94a3b8);
+          border-radius: 8px;
+          padding: 6px 8px;
+          font-family: var(--font-mono, monospace);
+          font-size: 0.7rem;
+          font-weight: 800;
+          cursor: pointer;
+          transition: all 0.16s ease;
+        }
+        .zdock-tab.active {
+          border-color: var(--cyan, #38bdf8);
+          background: rgba(56, 189, 248, 0.16);
+          color: #fff;
+        }
+        .zdock-close {
+          border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+          background: rgba(7, 11, 20, 0.75);
+          color: var(--text-secondary, #cbd5e1);
+          width: 30px;
+          height: 30px;
+          border-radius: 8px;
+          cursor: pointer;
+          font-weight: 800;
+        }
+        .zdock-readout {
+          text-align: center;
+          font-family: var(--font-mono, monospace);
+          font-size: 2.35rem;
+          font-weight: 900;
+          letter-spacing: 0.04em;
+          color: #fff;
+          line-height: 1.05;
+          margin: 6px 0 8px;
+          text-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+        }
+        .zdock-readout.warn { color: #fb923c; text-shadow: 0 0 20px rgba(251, 146, 60, 0.65); }
+        .zdock-readout.go   { color: #4ade80; text-shadow: 0 0 20px rgba(74, 222, 128, 0.65); }
+        .zdock-presets {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 5px;
+          justify-content: center;
+          margin-bottom: 9px;
+        }
+        .zdock-actions {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 6px;
+        }
+        .zdock-splits {
+          margin-top: 8px;
+          padding-top: 7px;
+          border-top: 1px dashed rgba(148, 163, 184, 0.22);
+          display: flex;
+          flex-wrap: wrap;
+          gap: 5px;
+          font-family: var(--font-mono, monospace);
+          font-size: 0.66rem;
+        }
+        .zdock-split-chip {
+          padding: 3px 6px;
+          border-radius: 6px;
+          background: rgba(7, 11, 20, 0.85);
+          border: 1px solid rgba(168, 85, 247, 0.4);
+          color: #e9d5ff;
+        }
+        @keyframes zHoldFlash {
+          0%   { box-shadow: 0 0 0 2px #4ade80, 0 0 18px rgba(74, 222, 128, 0.8); }
+          100% { box-shadow: none; }
+        }
+        .z-hold-injected { animation: zHoldFlash 0.9s ease-out; }
+
+        /* --- MODAL KARTY WOJOWNIKA (PNG) --- */
+        #zcardModalOverlay {
+          position: fixed;
+          inset: 0;
+          z-index: 9995;
+          background: rgba(3, 6, 14, 0.86);
+          backdrop-filter: blur(6px);
+          display: none;
+          align-items: center;
+          justify-content: center;
+          padding: 14px;
+          overflow-y: auto;
+        }
+        #zcardModalOverlay.open { display: flex; }
+        .zcard-modal {
+          width: min(860px, 100%);
+          max-height: 94vh;
+          overflow-y: auto;
+          background: linear-gradient(180deg, #0d1424, #070b14);
+          border: 1.5px solid rgba(250, 204, 21, 0.45);
+          border-radius: 18px;
+          padding: 16px;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+        }
+        .zcard-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+          gap: 16px;
+          align-items: start;
+        }
+        .zcard-preview-box {
+          background: #04070f;
+          border: 1px solid var(--border-light, rgba(148, 163, 184, 0.2));
+          border-radius: 14px;
+          padding: 10px;
+          display: flex;
+          justify-content: center;
+        }
+        #zcardCanvas {
+          width: 100%;
+          max-width: 390px;
+          height: auto;
+          border-radius: 10px;
+          box-shadow: 0 12px 34px rgba(0, 0, 0, 0.7);
+          display: block;
+        }
+        @media (max-width: 760px) {
+          .zcard-layout { grid-template-columns: 1fr; }
+          #zFloatingDock { right: 10px; bottom: 10px; }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    // =========================================================================
+    // A. SILNIK PŁYWAJĄCEGO MINUTNIKA PRZERW I STOPERA DO HOLDÓW
+    // =========================================================================
+    const ztState = {
+      expanded: false,
+      mode: 'rest', // 'rest' | 'hold'
+      // Minutnik przerw
+      restDurationSec: 120,
+      restRemainingMs: 120000,
+      restRunning: false,
+      restEndAt: 0,
+      restLastBeepSec: -1,
+      // Stoper holdów
+      swRunning: false,
+      swStartAt: 0,
+      swElapsedMs: 0,
+      swDelay3s: true,
+      swCountdownLeft: 0,
+      swCountdownTimer: null,
+      swNextSetIdx: 0,
+      swHistory: [],
+      tickHandle: null
+    };
+
+    function ztBeep(freq = 1100, dur = 0.06, type = 'sine', vol = 0.06) {
+      if (typeof ZAudio !== 'undefined' && ZAudio.tone) {
+        ZAudio.tone(freq, dur, type, vol);
+      }
+    }
+
+    function ztFormatMinSec(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function ztFormatHoldSec(ms) {
+      const sec = Math.max(0, ms / 1000);
+      return `${sec.toFixed(1)} s`;
+    }
+
+    function ztEnsureTickLoop() {
+      if (ztState.tickHandle) return;
+      ztState.tickHandle = setInterval(ztTick, 100);
+    }
+
+    function ztStopTickLoopIfIdle() {
+      if (!ztState.restRunning && !ztState.swRunning && ztState.tickHandle) {
+        clearInterval(ztState.tickHandle);
+        ztState.tickHandle = null;
+      }
+    }
+
+    function ztTick() {
+      const now = Date.now();
+      let changed = false;
+
+      if (ztState.restRunning) {
+        const rem = Math.max(0, ztState.restEndAt - now);
+        ztState.restRemainingMs = rem;
+        const secCeil = Math.ceil(rem / 1000);
+
+        if (secCeil > 0 && secCeil <= 3 && secCeil !== ztState.restLastBeepSec) {
+          ztState.restLastBeepSec = secCeil;
+          ztBeep(1240 + (3 - secCeil) * 180, 0.06, 'triangle', 0.065);
+        }
+
+        if (rem <= 0) {
+          ztState.restRunning = false;
+          ztState.restRemainingMs = 0;
+          ztState.restLastBeepSec = -1;
+          if (typeof ZAudio !== 'undefined') ZAudio.playScouterLock(true);
+          if (typeof showToast === 'function') {
+            showToast('⚡ Przerwa zakończona — czas na kolejną serię!', 'gold');
+          }
+        }
+        changed = true;
+      }
+
+      if (ztState.swRunning) {
+        ztState.swElapsedMs = now - ztState.swStartAt;
+        changed = true;
+      }
+
+      if (changed) ztUpdateLiveReadouts();
+      ztStopTickLoopIfIdle();
+    }
+
+    function ztToggleDock(forceOpen = null) {
+      ztState.expanded = forceOpen !== null ? Boolean(forceOpen) : !ztState.expanded;
+      renderFloatingTimerDock();
+    }
+
+    function ztSwitchMode(mode) {
+      ztState.mode = mode === 'hold' ? 'hold' : 'rest';
+      renderFloatingTimerDock();
+    }
+
+    // --- Akcje minutnika przerw ---
+    function ztSetRestPreset(sec) {
+      ztState.restDurationSec = sec;
+      ztState.restRemainingMs = sec * 1000;
+      ztState.restRunning = true;
+      ztState.restEndAt = Date.now() + sec * 1000;
+      ztState.restLastBeepSec = -1;
+      ztBeep(960, 0.05, 'triangle', 0.05);
+      ztEnsureTickLoop();
+      renderFloatingTimerDock();
+    }
+
+    function ztNudgeRest(deltaSec) {
+      const nextMs = Math.max(5000, Math.min(900000, ztState.restRemainingMs + deltaSec * 1000));
+      ztState.restRemainingMs = nextMs;
+      if (nextMs > ztState.restDurationSec * 1000) ztState.restDurationSec = Math.ceil(nextMs / 1000);
+      if (ztState.restRunning) ztState.restEndAt = Date.now() + nextMs;
+      ztBeep(deltaSec > 0 ? 1040 : 780, 0.04, 'sine', 0.04);
+      ztUpdateLiveReadouts();
+    }
+
+    function ztToggleRestStart() {
+      if (ztState.restRunning) {
+        ztState.restRemainingMs = Math.max(0, ztState.restEndAt - Date.now());
+        ztState.restRunning = false;
+      } else {
+        if (ztState.restRemainingMs <= 0) ztState.restRemainingMs = ztState.restDurationSec * 1000;
+        ztState.restEndAt = Date.now() + ztState.restRemainingMs;
+        ztState.restRunning = true;
+        ztState.restLastBeepSec = -1;
+        ztBeep(980, 0.05, 'triangle', 0.05);
+        ztEnsureTickLoop();
+      }
+      renderFloatingTimerDock();
+    }
+
+    function ztResetRest() {
+      ztState.restRunning = false;
+      ztState.restRemainingMs = ztState.restDurationSec * 1000;
+      ztState.restLastBeepSec = -1;
+      ztStopTickLoopIfIdle();
+      renderFloatingTimerDock();
+    }
+
+    // --- Akcje stopera holdów ---
+    function ztToggleSwDelay() {
+      ztState.swDelay3s = !ztState.swDelay3s;
+      renderFloatingTimerDock();
+    }
+
+    function ztStartStopwatchNow() {
+      ztState.swStartAt = Date.now() - ztState.swElapsedMs;
+      ztState.swRunning = true;
+      ztBeep(1760, 0.12, 'triangle', 0.08);
+      if (typeof ZAudio !== 'undefined' && ZAudio.vibrate) ZAudio.vibrate(28);
+      ztEnsureTickLoop();
+      renderFloatingTimerDock();
+    }
+
+    function ztToggleStopwatch() {
+      if (ztState.swCountdownTimer) {
+        clearInterval(ztState.swCountdownTimer);
+        ztState.swCountdownTimer = null;
+        ztState.swCountdownLeft = 0;
+        renderFloatingTimerDock();
+        return;
+      }
+
+      if (ztState.swRunning) {
+        ztState.swElapsedMs = Date.now() - ztState.swStartAt;
+        ztState.swRunning = false;
+        ztBeep(880, 0.09, 'sine', 0.065);
+        if (typeof ZAudio !== 'undefined' && ZAudio.vibrate) ZAudio.vibrate([18, 25, 18]);
+        ztStopTickLoopIfIdle();
+        renderFloatingTimerDock();
+        return;
+      }
+
+      if (ztState.swDelay3s && ztState.swElapsedMs === 0) {
+        ztState.swCountdownLeft = 3;
+        ztBeep(900, 0.06, 'triangle', 0.06);
+        renderFloatingTimerDock();
+        ztState.swCountdownTimer = setInterval(() => {
+          ztState.swCountdownLeft -= 1;
+          if (ztState.swCountdownLeft > 0) {
+            ztBeep(900 + (3 - ztState.swCountdownLeft) * 180, 0.06, 'triangle', 0.065);
+            ztUpdateLiveReadouts();
+          } else {
+            clearInterval(ztState.swCountdownTimer);
+            ztState.swCountdownTimer = null;
+            ztStartStopwatchNow();
+          }
+        }, 1000);
+      } else {
+        ztStartStopwatchNow();
+      }
+    }
+
+    function ztResetStopwatch() {
+      if (ztState.swCountdownTimer) {
+        clearInterval(ztState.swCountdownTimer);
+        ztState.swCountdownTimer = null;
+      }
+      ztState.swCountdownLeft = 0;
+      ztState.swRunning = false;
+      ztState.swElapsedMs = 0;
+      ztStopTickLoopIfIdle();
+      renderFloatingTimerDock();
+    }
+
+    function ztChangeNextSetIdx(delta) {
+      ztState.swNextSetIdx = Math.max(0, Math.min(19, ztState.swNextSetIdx + delta));
+      renderFloatingTimerDock();
+    }
+
+    function ztApplyHoldToJournal() {
+      if (ztState.swRunning) {
+        ztState.swElapsedMs = Date.now() - ztState.swStartAt;
+        ztState.swRunning = false;
+        ztStopTickLoopIfIdle();
+      }
+      const sec = Math.max(1, Math.round(ztState.swElapsedMs / 1000));
+      if (ztState.swElapsedMs < 500) {
+        showToast('Najpierw zmierz czas stoperem.', 'orange');
+        return;
+      }
+
+      const idx = ztState.swNextSetIdx;
+      ztState.swHistory.push({ setNum: idx + 1, sec });
+      if (ztState.swHistory.length > 8) ztState.swHistory.shift();
+
+      let injected = false;
+      if (typeof manualHoldSetTimes !== 'undefined' && Array.isArray(manualHoldSetTimes)) {
+        const setsInput = document.getElementById('manualHoldSets');
+        const currentCount = setsInput ? Math.max(1, parseInt(setsInput.value, 10) || manualHoldSetTimes.length) : manualHoldSetTimes.length;
+        const neededCount = Math.min(20, Math.max(currentCount, idx + 1));
+
+        while (manualHoldSetTimes.length < neededCount) {
+          manualHoldSetTimes.push(sec);
+        }
+        manualHoldSetTimes[idx] = sec;
+        if (setsInput && neededCount > currentCount) setsInput.value = neededCount;
+
+        if (typeof renderHoldSetInputs === 'function') renderHoldSetInputs();
+        if (typeof syncAutoSessionName === 'function') syncAutoSessionName();
+        if (typeof updateManualRewardPreview === 'function') updateManualRewardPreview();
+
+        const field = document.getElementById(`manualHoldTime_${idx}`);
+        if (field) {
+          field.classList.remove('z-hold-injected');
+          void field.offsetWidth;
+          field.classList.add('z-hold-injected');
+        }
+        injected = true;
+      }
+
+      ztState.swNextSetIdx = Math.min(19, idx + 1);
+      ztState.swElapsedMs = 0;
+
+      if (typeof ZAudio !== 'undefined') ZAudio.playCheck();
+      showToast(
+        injected
+          ? `⏱️ Wpisano ${sec} s do Serii ${idx + 1} w Dzienniku Holdów!`
+          : `⏱️ Zapisano pomiar: Seria ${idx + 1} = ${sec} s.`,
+        'green'
+      );
+      renderFloatingTimerDock();
+    }
+
+    function ztUpdateLiveReadouts() {
+      const pill = document.getElementById('zdockPillText');
+      if (pill) {
+        if (ztState.swCountdownLeft > 0) {
+          pill.textContent = `⚡ START ZA ${ztState.swCountdownLeft}...`;
+        } else if (ztState.swRunning) {
+          pill.textContent = `⏱️ ${ztFormatHoldSec(ztState.swElapsedMs)}`;
+        } else if (ztState.restRunning) {
+          pill.textContent = `⏳ ${ztFormatMinSec(ztState.restRemainingMs)}`;
+        } else {
+          pill.textContent = '⏱️ Timer / Hold';
+        }
+      }
+
+      const restVal = document.getElementById('zdockRestReadout');
+      if (restVal) {
+        restVal.textContent = ztFormatMinSec(ztState.restRemainingMs);
+        restVal.classList.toggle('warn', ztState.restRunning && ztState.restRemainingMs <= 10000);
+      }
+      const restBar = document.getElementById('zdockRestBar');
+      if (restBar) {
+        const pct = ztState.restDurationSec > 0
+          ? Math.max(0, Math.min(100, (ztState.restRemainingMs / (ztState.restDurationSec * 1000)) * 100))
+          : 0;
+        restBar.style.width = `${pct.toFixed(1)}%`;
+      }
+
+      const holdVal = document.getElementById('zdockHoldReadout');
+      if (holdVal) {
+        if (ztState.swCountdownLeft > 0) {
+          holdVal.textContent = `PRZYGOTUJ SIĘ: ${ztState.swCountdownLeft}`;
+          holdVal.style.fontSize = '1.35rem';
+          holdVal.classList.add('warn');
+          holdVal.classList.remove('go');
+        } else {
+          holdVal.textContent = ztFormatHoldSec(ztState.swElapsedMs);
+          holdVal.style.fontSize = '2.35rem';
+          holdVal.classList.remove('warn');
+          holdVal.classList.toggle('go', ztState.swRunning);
+        }
+      }
+    }
+
+    function renderFloatingTimerDock() {
+      injectTimerAndCardStyles();
+      let dock = document.getElementById('zFloatingDock');
+      if (!dock) {
+        dock = document.createElement('div');
+        dock.id = 'zFloatingDock';
+        document.body.appendChild(dock);
+      }
+
+      if (!ztState.expanded) {
+        const pillCls = ztState.swRunning ? 'running-hold' : ztState.restRunning ? 'running-rest' : '';
+        dock.innerHTML = `
+          <button type="button" class="zdock-pill ${pillCls}" onclick="ztToggleDock(true)" title="Otwórz minutnik przerw i stoper do holdów">
+            <span id="zdockPillText">⏱️ Timer / Hold</span>
+          </button>
+        `;
+        ztUpdateLiveReadouts();
+        return;
+      }
+
+      const isRest = ztState.mode === 'rest';
+      const restPct = ztState.restDurationSec > 0
+        ? Math.max(0, Math.min(100, (ztState.restRemainingMs / (ztState.restDurationSec * 1000)) * 100))
+        : 0;
+
+      dock.innerHTML = `
+        <div class="zdock-panel">
+          <div class="zdock-header">
+            <div class="zdock-tabs">
+              <button type="button" class="zdock-tab ${isRest ? 'active' : ''}" onclick="ztSwitchMode('rest')">⏳ Przerwa</button>
+              <button type="button" class="zdock-tab ${!isRest ? 'active' : ''}" onclick="ztSwitchMode('hold')">⏱️ Hold</button>
+            </div>
+            <button type="button" class="zdock-close" onclick="ztToggleDock(false)" title="Zwiń">_</button>
+          </div>
+
+          ${isRest ? `
+            <div id="zdockRestReadout" class="zdock-readout ${ztState.restRunning && ztState.restRemainingMs <= 10000 ? 'warn' : ''}">${ztFormatMinSec(ztState.restRemainingMs)}</div>
+            <div class="progress-track" style="height:6px; margin-bottom:10px;">
+              <div id="zdockRestBar" class="progress-fill" style="width:${restPct.toFixed(1)}%; background:linear-gradient(90deg, #38bdf8, #f97316);"></div>
+            </div>
+            <div class="zdock-presets">
+              ${[60, 90, 120, 180, 240, 300].map(sec => `
+                <button type="button" class="btn btn-xs ${ztState.restDurationSec === sec ? 'btn-cyan' : ''}" onclick="ztSetRestPreset(${sec})">
+                  ${sec < 120 ? sec + 's' : (sec / 60) + 'm'}
+                </button>
+              `).join('')}
+            </div>
+            <div style="display:flex; justify-content:center; gap:6px; margin-bottom:9px;">
+              <button type="button" class="btn btn-xs" onclick="ztNudgeRest(-15)">-15s</button>
+              <button type="button" class="btn btn-xs" onclick="ztNudgeRest(15)">+15s</button>
+            </div>
+            <div class="zdock-actions">
+              <button type="button" class="btn btn-sm ${ztState.restRunning ? 'btn-orange' : 'btn-green'}" onclick="ztToggleRestStart()">
+                ${ztState.restRunning ? '⏸ Pauza' : '▶ Start'}
+              </button>
+              <button type="button" class="btn btn-sm" onclick="ztResetRest()">↺ Reset</button>
+            </div>
+          ` : `
+            <div id="zdockHoldReadout" class="zdock-readout ${ztState.swRunning ? 'go' : ''}">${ztFormatHoldSec(ztState.swElapsedMs)}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; font-family:var(--font-mono); font-size:0.68rem;">
+              <label style="display:flex; align-items:center; gap:5px; color:var(--text-secondary); cursor:pointer;">
+                <input type="checkbox" ${ztState.swDelay3s ? 'checked' : ''} onchange="ztToggleSwDelay()" />
+                3s na ustawienie
+              </label>
+              <div style="display:flex; align-items:center; gap:4px;">
+                <button type="button" class="btn btn-xs" onclick="ztChangeNextSetIdx(-1)">−</button>
+                <span style="color:var(--gold); font-weight:800;">Seria ${ztState.swNextSetIdx + 1}</span>
+                <button type="button" class="btn btn-xs" onclick="ztChangeNextSetIdx(1)">+</button>
+              </div>
+            </div>
+            <div class="zdock-actions" style="margin-bottom:7px;">
+              <button type="button" class="btn btn-sm ${ztState.swRunning || ztState.swCountdownTimer ? 'btn-danger' : 'btn-green'}" onclick="ztToggleStopwatch()">
+                ${ztState.swCountdownTimer ? '✕ Anuluj' : ztState.swRunning ? '⏹ Stop' : '▶ Start'}
+              </button>
+              <button type="button" class="btn btn-sm" onclick="ztResetStopwatch()">↺ Zeruj</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-purple" style="width:100%;" onclick="ztApplyHoldToJournal()">
+              📥 Wpisz (${Math.max(0, Math.round(ztState.swElapsedMs / 1000))}s) do Serii ${ztState.swNextSetIdx + 1}
+            </button>
+            ${ztState.swHistory.length ? `
+              <div class="zdock-splits">
+                ${ztState.swHistory.map(h => `<span class="zdock-split-chip">S${h.setNum}: ${h.sec}s</span>`).join('')}
+              </div>
+            ` : ''}
+          `}
+        </div>
+      `;
+      ztUpdateLiveReadouts();
+    }
+
+    // =========================================================================
+    // B. KARTA WOJOWNIKA Z — GENERATOR I EKSPORT DO PNG (1080×1350)
+    // =========================================================================
+    let zcardUserPhotoImg = null;
+
+    function loadZcardPrefs() {
+      try {
+        const p = JSON.parse(localStorage.getItem(ZCARD_PREFS_KEY) || '{}');
+        return {
+          nick: p.nick || 'WOJOWNIK Z',
+          motto: p.motto || 'HYBRID ATHLETE • PROTOKÓŁ SAJANIN ELITE'
+        };
+      } catch (_) {
+        return { nick: 'WOJOWNIK Z', motto: 'HYBRID ATHLETE • PROTOKÓŁ SAJANIN ELITE' };
+      }
+    }
+
+    function saveZcardPrefs(nick, motto) {
+      try { localStorage.setItem(ZCARD_PREFS_KEY, JSON.stringify({ nick, motto })); } catch (_) { }
+    }
+
+    function zcardRoundRect(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
+
+    function zcardGetStatLevels(ev) {
+      const out = { STR: 1, AGI: 1, END: 1, CNS: 1, SPI: 1 };
+      const st = ev?.stats || {};
+      STAT_KEYS.forEach(k => {
+        if (typeof st.levels?.[k] === 'number') out[k] = st.levels[k];
+        else if (typeof st.stats?.[k]?.level === 'number') out[k] = st.stats[k].level;
+        else if (typeof st[k]?.level === 'number') out[k] = st[k].level;
+        else if (typeof st[k] === 'number') out[k] = st[k];
+        else {
+          // Niezawodny fallback z oceny transformacji
+          const tr = (ev?.transformations || []).find(t => Array.isArray(t.eval?.checks));
+          const chk = tr?.eval?.checks?.find(c => c.key === k);
+          if (chk && typeof chk.curr === 'number') out[k] = chk.curr;
+        }
+      });
+      return out;
+    }
+
+    function ensureWarriorCardModal() {
+      injectTimerAndCardStyles();
+      if (document.getElementById('zcardModalOverlay')) return;
+      const prefs = loadZcardPrefs();
+
+      const ov = document.createElement('div');
+      ov.id = 'zcardModalOverlay';
+      ov.onclick = (e) => { if (e.target === ov) closeWarriorCardModal(); };
+      ov.innerHTML = `
+        <div class="zcard-modal">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+            <div>
+              <h3 style="font-family:var(--font-display); font-size:1.15rem; color:var(--gold); margin:0;">🪪 Karta Wojownika Z (PNG 1080×1350)</h3>
+              <div style="font-size:0.76rem; color:var(--text-muted);">Zapisz pamiątkową wizytówkę ze swoją aurą, Mistrzostwem, Power Levelem i rekordami PR.</div>
+            </div>
+            <button type="button" class="btn btn-xs btn-danger" onclick="closeWarriorCardModal()">✕</button>
+          </div>
+
+          <div class="zcard-layout">
+            <div class="zcard-preview-box">
+              <canvas id="zcardCanvas" width="1080" height="1350"></canvas>
+            </div>
+
+            <div class="stack" style="gap:10px;">
+              <div>
+                <label class="form-label" for="zcardNickInput">Nick / Imię Wojownika</label>
+                <input id="zcardNickInput" class="input" maxlength="24" value="${esc(prefs.nick)}" oninput="onZcardFieldChange()" />
+              </div>
+              <div>
+                <label class="form-label" for="zcardMottoInput">Podtytuł / Motto</label>
+                <input id="zcardMottoInput" class="input" maxlength="48" value="${esc(prefs.motto)}" oninput="onZcardFieldChange()" />
+              </div>
+              <div>
+                <label class="form-label" for="zcardPhotoInput">Własne zdjęcie profilowe (opcjonalnie, 100% lokalnie)</label>
+                <input id="zcardPhotoInput" class="input" type="file" accept="image/*" onchange="onZcardPhotoUpload(event)" style="padding:7px;" />
+                <button type="button" class="btn btn-xs" style="margin-top:6px;" onclick="clearZcardPhoto()">↺ Użyj ikony transformacji</button>
+              </div>
+
+              <div class="card-deep" style="padding:10px; font-size:0.74rem; color:var(--text-muted); line-height:1.45;">
+                Karta automatycznie pobiera aktywną aurę, aktualny etap Mistrzostwa, wagę ciała, radar 5 statystyk, topowe 6 rekordów (w tym Sprint 100m) i najwyższe skille kalisteniczne.
+              </div>
+
+              <button type="button" class="btn btn-gold" style="width:100%;" onclick="downloadWarriorCardPng()">⬇️ Pobierz Kartę (PNG)</button>
+              <button type="button" class="btn btn-cyan" style="width:100%;" onclick="shareWarriorCardPng()">📤 Udostępnij obrazek</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(ov);
+    }
+
+    function openWarriorCardModal() {
+      ensureWarriorCardModal();
+      const ov = document.getElementById('zcardModalOverlay');
+      if (ov) ov.classList.add('open');
+      renderWarriorCardCanvas();
+      if (typeof ZAudio !== 'undefined') ZAudio.playCheck();
+    }
+
+    function closeWarriorCardModal() {
+      const ov = document.getElementById('zcardModalOverlay');
+      if (ov) ov.classList.remove('open');
+    }
+
+    function onZcardFieldChange() {
+      const nick = document.getElementById('zcardNickInput')?.value || 'WOJOWNIK Z';
+      const motto = document.getElementById('zcardMottoInput')?.value || '';
+      saveZcardPrefs(nick, motto);
+      renderWarriorCardCanvas();
+    }
+
+    function onZcardPhotoUpload(e) {
+      const file = e.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          zcardUserPhotoImg = img;
+          renderWarriorCardCanvas();
+          showToast('📷 Załadowano zdjęcie na Kartę Wojownika.', 'cyan');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearZcardPhoto() {
+      zcardUserPhotoImg = null;
+      const inp = document.getElementById('zcardPhotoInput');
+      if (inp) inp.value = '';
+      renderWarriorCardCanvas();
+    }
+
+    function renderWarriorCardCanvas() {
+      const canvas = document.getElementById('zcardCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = 1080, H = 1350;
+
+      const ev = typeof getFullEvaluation === 'function' ? getFullEvaluation(state) : { stats: { powerLevel: 0 }, unlockedIds: ['base'], transformations: [] };
+      const activeId = state.activeTransformationId || 'base';
+      const trans = (Array.isArray(TRANSFORMATIONS) && TRANSFORMATIONS.find(t => t.id === activeId)) || {
+        id: 'base', name: 'Forma Bazowa', short: 'BASE', icon: '🥋', color: '#38bdf8', secondary: '#e2e8f0', glow: 'rgba(56,189,248,0.55)'
+      };
+      const mastery = typeof getFormMasteryStatus === 'function' ? getFormMasteryStatus(activeId) : null;
+      const levels = zcardGetStatLevels(ev);
+      const recs = state.records || {};
+      const bw = Number(recs.bodyweight) || 75;
+      const pl = Math.round(Number(ev.stats?.powerLevel) || 0);
+      const logsCount = Array.isArray(state.logs) ? state.logs.length : 0;
+      const unlockedCount = Array.isArray(ev.unlockedIds) ? ev.unlockedIds.length : 1;
+      const totalForms = Array.isArray(TRANSFORMATIONS) ? TRANSFORMATIONS.length : 8;
+
+      const nick = (document.getElementById('zcardNickInput')?.value || loadZcardPrefs().nick || 'WOJOWNIK Z').trim().toUpperCase();
+      const motto = (document.getElementById('zcardMottoInput')?.value || loadZcardPrefs().motto || '').trim().toUpperCase();
+      const accent = trans.color || '#38bdf8';
+      const secondary = trans.secondary || '#facc15';
+
+      // 1. Tło + poświata aury + delikatna siatka Scoutera
+      ctx.clearRect(0, 0, W, H);
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#091020');
+      bgGrad.addColorStop(0.5, '#060a14');
+      bgGrad.addColorStop(1, '#04060c');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      const auraGlow = ctx.createRadialGradient(W * 0.5, 250, 30, W * 0.5, 270, 620);
+      auraGlow.addColorStop(0, trans.glow || 'rgba(56,189,248,0.35)');
+      auraGlow.addColorStop(0.55, 'rgba(15, 23, 42, 0.14)');
+      auraGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = auraGlow;
+      ctx.fillRect(0, 0, W, H);
+
+      // Siatka taktyczna
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y < H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+      // Cząsteczki Ki na karcie
+      for (let i = 0; i < 42; i++) {
+        const px = ((i * 197 + 43) % (W - 80)) + 40;
+        const py = ((i * 313 + 71) % (H - 120)) + 60;
+        const pr = 2 + (i % 4) * 1.4;
+        ctx.fillStyle = i % 2 === 0 ? accent : secondary;
+        ctx.globalAlpha = 0.14 + (i % 5) * 0.07;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Zewnętrzna ramka i narożniki Scoutera
+      ctx.save();
+      zcardRoundRect(ctx, 28, 28, W - 56, H - 56, 28);
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Nagłówek
+      const todayStr = new Date().toLocaleDateString('pl-PL');
+      ctx.fillStyle = accent;
+      ctx.font = '800 22px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('Z-WARRIOR OS // SCOUTER PROFILE', 64, 84);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'right';
+      ctx.fillText(todayStr, W - 64, 84);
+
+      // 3. Sekcja tożsamości (Avatar + Nick + Forma + Mistrzostwo)
+      const avX = 152, avY = 205, avR = 82;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avX, avY, avR + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 5;
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 24;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+      ctx.clip();
+      if (zcardUserPhotoImg) {
+        const iw = zcardUserPhotoImg.width, ih = zcardUserPhotoImg.height;
+        const scale = Math.max((avR * 2) / iw, (avR * 2) / ih);
+        const dw = iw * scale, dh = ih * scale;
+        ctx.drawImage(zcardUserPhotoImg, avX - dw / 2, avY - dh / 2, dw, dh);
+      } else {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(avX - avR, avY - avR, avR * 2, avR * 2);
+        ctx.font = '74px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(trans.icon || '⚡', avX, avY + 4);
+      }
+      ctx.restore();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 48px system-ui, -apple-system, sans-serif';
+      ctx.fillText(nick, 268, 178);
+
+      if (motto) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 20px ui-monospace, monospace';
+        ctx.fillText(motto, 268, 212);
+      }
+
+      // Pigułka aktywnej formy i etapu mistrzostwa
+      const stageLabel = mastery
+        ? `${trans.name.toUpperCase()} • ${mastery.stageName.toUpperCase()} (${mastery.pct}%)`
+        : trans.name.toUpperCase();
+      ctx.save();
+      zcardRoundRect(ctx, 268, 232, W - 332, 48, 12);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.font = '800 21px ui-monospace, monospace';
+      ctx.fillText(stageLabel.slice(0, 44), 288, 264);
+      ctx.restore();
+
+      // 4. Główny blok POWER LEVEL + 3 metryki
+      ctx.save();
+      zcardRoundRect(ctx, 64, 326, W - 128, 172, 20);
+      ctx.fillStyle = 'rgba(11, 17, 32, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#4ade80';
+      ctx.font = '800 21px ui-monospace, monospace';
+      ctx.fillText('SCOUTER POWER LEVEL', 96, 368);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 78px ui-monospace, monospace';
+      ctx.shadowColor = 'rgba(74, 222, 128, 0.55)';
+      ctx.shadowBlur = 22;
+      ctx.fillText(pl.toLocaleString('pl-PL'), 96, 454);
+      ctx.shadowBlur = 0;
+
+      // 3 mini-kolumny po prawej
+      const metaMetrics = [
+        { k: 'MASA CIAŁA', v: `${bw.toFixed(1)} kg`, c: '#38bdf8' },
+        { k: 'SESJE', v: `${logsCount}`, c: '#facc15' },
+        { k: 'FORMY', v: `${unlockedCount}/${totalForms}`, c: accent }
+      ];
+      metaMetrics.forEach((m, idx) => {
+        const mx = 615 + idx * 136;
+        ctx.fillStyle = '#64748b';
+        ctx.font = '800 17px ui-monospace, monospace';
+        ctx.fillText(m.k, mx, 396);
+        ctx.fillStyle = m.c;
+        ctx.font = '900 30px ui-monospace, monospace';
+        ctx.fillText(m.v, mx, 438);
+      });
+      ctx.restore();
+
+      // 5. Środek: LEWA = Radar 5 Statystyk, PRAWA = 6 Topowych Rekordów PR
+      // Lewy boks (Radar)
+      ctx.save();
+      zcardRoundRect(ctx, 64, 526, 456, 470, 20);
+      ctx.fillStyle = 'rgba(11, 17, 32, 0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '800 22px ui-monospace, monospace';
+      ctx.fillText('RADAR STATYSTYK', 92, 568);
+
+      const cx = 292, cy = 772, maxR = 138;
+      const maxStatVal = Math.max(25, ...STAT_KEYS.map(k => levels[k] || 1));
+
+      // Siatka pięciokąta (4 poziomy)
+      [0.25, 0.5, 0.75, 1].forEach(frac => {
+        ctx.beginPath();
+        STAT_KEYS.forEach((_, i) => {
+          const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+          const x = cx + Math.cos(ang) * maxR * frac;
+          const y = cy + Math.sin(ang) * maxR * frac;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
+      // Osie + etykiety
+      STAT_KEYS.forEach((k, i) => {
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * maxR, cy + Math.sin(ang) * maxR);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.stroke();
+
+        const lx = cx + Math.cos(ang) * (maxR + 38);
+        const ly = cy + Math.sin(ang) * (maxR + 34);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '800 18px ui-monospace, monospace';
+        ctx.fillText(k, lx, ly - 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 22px ui-monospace, monospace';
+        ctx.fillText(`LVL ${levels[k]}`, lx, ly + 22);
+      });
+
+      // Wielokąt wartości gracza
+      ctx.beginPath();
+      STAT_KEYS.forEach((k, i) => {
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        const ratio = Math.max(0.12, Math.min(1, (levels[k] || 1) / maxStatVal));
+        const x = cx + Math.cos(ang) * maxR * ratio;
+        const y = cy + Math.sin(ang) * maxR * ratio;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.26;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Prawy boks (6 PR-ów)
+      ctx.save();
+      zcardRoundRect(ctx, 544, 526, 472, 470, 20);
+      ctx.fillStyle = 'rgba(11, 17, 32, 0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '800 22px ui-monospace, monospace';
+      ctx.fillText('REKORDY SIŁOWE & SPRINT', 572, 568);
+
+      const prTiles = [
+        { label: 'PRZYSIAD', val: recs.squat ? `${recs.squat} kg` : '--', sub: recs.squat ? `${(recs.squat / bw).toFixed(2)}× BW` : 'Brak', c: '#f97316' },
+        { label: 'ŁAWKA', val: recs.bench ? `${recs.bench} kg` : '--', sub: recs.bench ? `${(recs.bench / bw).toFixed(2)}× BW` : 'Brak', c: '#facc15' },
+        { label: 'MARTWY CIĄG', val: recs.deadlift ? `${recs.deadlift} kg` : '--', sub: recs.deadlift ? `${(recs.deadlift / bw).toFixed(2)}× BW` : 'Brak', c: '#ef4444' },
+        { label: 'SPRINT 100M', val: recs.sprint100m ? `${Number(recs.sprint100m).toFixed(2)} s` : '--', sub: recs.sprint100m ? `${(360 / Number(recs.sprint100m)).toFixed(1)} km/h` : 'Brak', c: '#38bdf8' },
+        { label: 'PODCIĄGANIE', val: recs.weightedPullups ? `+${recs.weightedPullups} kg` : '--', sub: recs.weightedPullups ? `+${Math.round((recs.weightedPullups / bw) * 100)}% BW` : 'Brak', c: '#4ade80' },
+        { label: 'DIPY', val: recs.weightedDips ? `+${recs.weightedDips} kg` : '--', sub: recs.weightedDips ? `+${Math.round((recs.weightedDips / bw) * 100)}% BW` : 'Brak', c: '#c084fc' }
+      ];
+
+      prTiles.forEach((tile, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const tx = 572 + col * 214;
+        const ty = 594 + row * 124;
+
+        zcardRoundRect(ctx, tx, ty, 200, 108, 14);
+        ctx.fillStyle = 'rgba(7, 11, 20, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '800 16px ui-monospace, monospace';
+        ctx.fillText(tile.label, tx + 16, ty + 30);
+
+        ctx.fillStyle = tile.c;
+        ctx.font = '900 32px ui-monospace, monospace';
+        ctx.fillText(tile.val, tx + 16, ty + 68);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '700 16px ui-monospace, monospace';
+        ctx.fillText(tile.sub, tx + 16, ty + 94);
+      });
+      ctx.restore();
+
+      // 6. Sekcja Kalistenika (Top Skille)
+      ctx.save();
+      zcardRoundRect(ctx, 64, 1024, W - 128, 210, 20);
+      ctx.fillStyle = 'rgba(11, 17, 32, 0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const skillLevels = state.skillLevels || {};
+      const skillEntries = (Array.isArray(SKILL_TREES) ? SKILL_TREES : []).map(tr => ({
+        name: typeof cleanSkillTreeName === 'function' ? cleanSkillTreeName(tr.name) : String(tr.name || '').replace(/^\d+\.\s*/, ''),
+        lvl: parseInt(skillLevels[tr.id], 10) || 0
+      }));
+      const totalSkillPts = skillEntries.reduce((a, s) => a + s.lvl, 0);
+      const topSkills = skillEntries.slice().sort((a, b) => b.lvl - a.lvl).slice(0, 4);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#c084fc';
+      ctx.font = '800 22px ui-monospace, monospace';
+      ctx.fillText('SKILLE KALISTENICZNE (TOP 4)', 94, 1068);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`ŁĄCZNIE: ${totalSkillPts} / ${skillEntries.length * 10 || 80}`, W - 94, 1068);
+
+      ctx.textAlign = 'left';
+      topSkills.forEach((sk, idx) => {
+        const sx = 94 + idx * 228;
+        const sy = 1094;
+        zcardRoundRect(ctx, sx, sy, 214, 110, 14);
+        ctx.fillStyle = 'rgba(7, 11, 20, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = sk.lvl > 0 ? 'rgba(192, 132, 252, 0.45)' : 'rgba(148, 163, 184, 0.16)';
+        ctx.stroke();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '800 18px system-ui, sans-serif';
+        ctx.fillText(sk.name.slice(0, 18), sx + 14, sy + 38);
+
+        ctx.fillStyle = sk.lvl > 0 ? '#facc15' : '#64748b';
+        ctx.font = '900 32px ui-monospace, monospace';
+        ctx.fillText(`LVL ${sk.lvl}`, sx + 14, sy + 82);
+      });
+      ctx.restore();
+
+      // 7. Stopka
+      ctx.fillStyle = '#64748b';
+      ctx.font = '700 18px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Z-WARRIOR OS • PERSONAL HYBRID TRAINING SYSTEM', W / 2, 1286);
+    }
+
+    function downloadWarriorCardPng() {
+      renderWarriorCardCanvas();
+      const canvas = document.getElementById('zcardCanvas');
+      if (!canvas) return;
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const link = document.createElement('a');
+      link.download = `z-warrior-card-${dateStamp}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      if (typeof ZAudio !== 'undefined') ZAudio.playScouterLock(false);
+      showToast('🪪 Pobrano Kartę Wojownika (PNG)!', 'gold');
+    }
+
+    async function shareWarriorCardPng() {
+      renderWarriorCardCanvas();
+      const canvas = document.getElementById('zcardCanvas');
+      if (!canvas) return;
+
+      canvas.toBlob(async (blob) => {
+        if (!blob) { downloadWarriorCardPng(); return; }
+        const file = new File([blob], `z-warrior-card-${new Date().toISOString().slice(0, 10)}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              title: 'Moja Karta Wojownika — Z-WARRIOR OS',
+              files: [file]
+            });
+            return;
+          } catch (_) { }
+        }
+        downloadWarriorCardPng();
+      }, 'image/png');
+    }
+
+    // Podpięcie przycisku „🪪 Karta PNG” do paska kontrolnego w Scouter HUD
+    if (typeof renderZfxControlsBar === 'function') {
+      const _origRenderZfxControlsBarCard = renderZfxControlsBar;
+      renderZfxControlsBar = function () {
+        _origRenderZfxControlsBarCard();
+        const bar = document.getElementById('zfxControlsBar');
+        if (bar && !bar.querySelector('[data-zcard-btn="1"]')) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'zfx-pill-btn active';
+          btn.dataset.zcardBtn = '1';
+          btn.title = 'Wygeneruj i pobierz Kartę Wojownika jako PNG';
+          btn.textContent = '🪪 Karta PNG';
+          btn.onclick = openWarriorCardModal;
+          bar.appendChild(btn);
+        }
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      injectTimerAndCardStyles();
+      renderFloatingTimerDock();
+      if (typeof renderZfxControlsBar === 'function') renderZfxControlsBar();
+    });
+    // =========================================================================
+    // 10T. POPRAWKA ODCZYTU POWER LEVELA (KARTA WOJOWNIKA + ANIMACJA PL)
+    // =========================================================================
+    function resolveRealPowerLevel(ev) {
+      const st = ev && ev.stats ? ev.stats : {};
+      const directCandidates = [
+        st.powerLevel, st.pl, st.totalPl, st.totalPL, st.totalPowerLevel, st.PL,
+        ev?.powerLevel, ev?.pl, ev?.totalPl
+      ];
+      for (const val of directCandidates) {
+        const n = Number(val);
+        if (Number.isFinite(n) && n > 0) return Math.round(n);
+      }
+
+      // Pewny odczyt bezpośrednio z warunku PL w ocenie transformacji
+      if (Array.isArray(ev?.transformations)) {
+        for (const t of ev.transformations) {
+          const chk = t?.eval?.checks?.find(c => c.key === 'PL');
+          if (chk && Number(chk.curr) > 0) return Math.round(Number(chk.curr));
+        }
+      }
+
+      // Fallback po nazwach kluczy w obiekcie statystyk
+      for (const [k, v] of Object.entries(st)) {
+        if (/^(total)?(pl|power.?level)$/i.test(k) && Number(v) > 0) {
+          return Math.round(Number(v));
+        }
+      }
+      return 0;
+    }
+
+    if (typeof getFullEvaluation === 'function') {
+      const _origGetFullEvaluationPlFix = getFullEvaluation;
+      getFullEvaluation = function (...args) {
+        const ev = _origGetFullEvaluationPlFix(...args);
+        if (ev && ev.stats) {
+          const realPl = resolveRealPowerLevel(ev);
+          if (realPl > 0) ev.stats.powerLevel = realPl;
+        }
+        return ev;
+      };
+    }
+
+    // Podmiana ikonki karty (🪪 -> 🏆), żeby na Windows nie robiła pustego kwadracika
+    if (typeof renderZfxControlsBar === 'function') {
+      const _origRenderZfxControlsBarIconFix = renderZfxControlsBar;
+      renderZfxControlsBar = function () {
+        _origRenderZfxControlsBarIconFix();
+        const btn = document.querySelector('[data-zcard-btn="1"]');
+        if (btn) btn.textContent = '🏆 Karta PNG';
+      };
+    }
+
+    if (typeof openWarriorCardModal === 'function') {
+      const _origOpenCardModalIconFix = openWarriorCardModal;
+      openWarriorCardModal = function () {
+        _origOpenCardModalIconFix();
+        const h3 = document.querySelector('#zcardModalOverlay h3');
+        if (h3) h3.textContent = '🏆 Karta Wojownika Z (PNG 1080×1350)';
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (typeof renderZfxControlsBar === 'function') renderZfxControlsBar();
+    });
 
   </script>
 
