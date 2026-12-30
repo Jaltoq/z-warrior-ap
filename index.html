@@ -10880,8 +10880,881 @@
       updateManualRewardPreview();
       renderPlans();
     });
+    // =========================================================================
+    // 10P. HARDCORE MISTRZOSTWO RANG (v3 — SYNCHRONIZACJA Z HISTORIĄ TRENINGÓW)
+    // =========================================================================
+    const MASTERY_SCHEMA_VERSION = 3;
+
+    const RANK_MASTERY_CONFIG = {
+      base: {
+        maxPts: 200,
+        reqHeavy: 6,
+        reqOun: 4,
+        bonusPct: 3,
+        stages: ['Nowicjusz', 'Adept Ki', 'Wojownik Ziemi', 'Mistrz Podstaw']
+      },
+      kaioken: {
+        maxPts: 450,
+        reqHeavy: 15,
+        reqOun: 8,
+        bonusPct: 5,
+        stages: ['Kaioken', 'Kaioken ×2', 'Kaioken ×4', 'Kaioken ×10']
+      },
+      ssj: {
+        maxPts: 900,
+        reqHeavy: 30,
+        reqOun: 14,
+        bonusPct: 8,
+        stages: ['SSJ (Przebudzenie)', 'SSJ Grade 2', 'SSJ Grade 3', 'Full Power SSJ']
+      },
+      ssj2: {
+        maxPts: 1400,
+        reqHeavy: 45,
+        reqOun: 20,
+        bonusPct: 10,
+        stages: ['SSJ2 (Iskry)', 'SSJ2 Wyładowanie', 'SSJ2 Nadładowany', 'SSJ2 Mastered']
+      },
+      ssj3: {
+        maxPts: 2000,
+        reqHeavy: 65,
+        reqOun: 28,
+        bonusPct: 12,
+        stages: ['SSJ3 (Przeciążenie)', 'SSJ3 Adaptacja', 'SSJ3 Wytrzymałość', 'SSJ3 Stabilny']
+      },
+      ssjg: {
+        maxPts: 2700,
+        reqHeavy: 85,
+        reqOun: 36,
+        bonusPct: 15,
+        stages: ['SSJ God (Rytuał)', 'Boski Spokój', 'Boski Płomień', 'SSJ God Wchłonięty']
+      },
+      ssjb: {
+        maxPts: 3500,
+        reqHeavy: 110,
+        reqOun: 45,
+        bonusPct: 18,
+        stages: ['SSJ Blue', 'Perfekcyjna Kontrola', 'Blue Kaioken ×10', 'SSJ Blue Evolved']
+      },
+      ui: {
+        maxPts: 5000,
+        reqHeavy: 150,
+        reqOun: 60,
+        bonusPct: 25,
+        stages: ['UI Omen (Znak)', 'UI Przebudzenie', 'UI Opanowany', 'True Ultra Instinct']
+      }
+    };
+
+    const MASTERY_GRADE_POINTS = { 'S+': 30, S: 22, A: 15, B: 8, C: 3 };
+    const MASTERY_HEAVY_GRADES = new Set(['A', 'S', 'S+']);
+    const MASTERY_MIN_OUN_SCORE = 70;
+    let _isSyncingMastery = false;
+
+    function injectMasteryStyles() {
+      if (document.getElementById('masteryModuleCss')) return;
+      const style = document.createElement('style');
+      style.id = 'masteryModuleCss';
+      style.textContent = `
+        .mastery-hud-strip {
+          margin: 10px 0 12px;
+          padding: 10px 12px;
+          border-radius: var(--radius-md);
+          background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(7, 11, 20, 0.96));
+          border: 1px solid var(--m-color, var(--border-light));
+          box-shadow: 0 0 22px -12px var(--m-glow, rgba(250, 204, 21, 0.45));
+        }
+        .mastery-pillars {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-top: 6px;
+          font-family: var(--font-mono);
+          font-size: 0.68rem;
+        }
+        .mastery-pillar {
+          padding: 3px 7px;
+          border-radius: 6px;
+          background: rgba(7, 11, 20, 0.8);
+          border: 1px solid var(--border);
+          color: var(--text-secondary);
+        }
+        .mastery-pillar.done {
+          border-color: var(--scouter-border);
+          color: #86efac;
+          background: rgba(34, 197, 94, 0.1);
+        }
+        .mastery-pips {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 5px;
+          margin-top: 7px;
+        }
+        .mastery-pip {
+          padding: 5px 4px;
+          border-radius: 6px;
+          border: 1px solid var(--border);
+          background: rgba(7, 11, 20, 0.72);
+          font-family: var(--font-mono);
+          font-size: 0.62rem;
+          font-weight: 700;
+          color: var(--text-dim);
+          text-align: center;
+          line-height: 1.2;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .mastery-pip.reached {
+          border-color: var(--m-color, var(--gold));
+          color: #fff;
+          background: rgba(255, 255, 255, 0.06);
+        }
+        .mastery-pip.current {
+          border-color: var(--m-color, var(--gold));
+          background: var(--m-bg, rgba(250, 204, 21, 0.16));
+          color: var(--m-color, var(--gold));
+          box-shadow: 0 0 12px -4px var(--m-glow, rgba(250, 204, 21, 0.65));
+        }
+        .mastery-card-box {
+          margin-top: 9px;
+          padding: 9px 10px;
+          border-radius: var(--radius-md);
+          background: rgba(7, 11, 20, 0.75);
+          border: 1px solid var(--m-color, var(--border-light));
+        }
+        .mastery-gate-box {
+          margin-top: 9px;
+          padding-top: 9px;
+          border-top: 1px dashed var(--border-light);
+        }
+        @media (max-width: 520px) {
+          .mastery-pips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function createEmptyRankMastery() {
+      const forms = {};
+      Object.keys(RANK_MASTERY_CONFIG).forEach(id => {
+        forms[id] = { pts: 0, heavy: 0, oun: 0, stageIdx: 0 };
+      });
+      return {
+        version: MASTERY_SCHEMA_VERSION,
+        initialized: false,
+        processedLogIds: [],
+        processedOunIds: [],
+        forms
+      };
+    }
+
+    function normalizeRankMastery(raw) {
+      const base = createEmptyRankMastery();
+      if (!raw || typeof raw !== 'object' || Number(raw.version) !== MASTERY_SCHEMA_VERSION) {
+        return base;
+      }
+      base.initialized = Boolean(raw.initialized);
+      base.processedLogIds = Array.isArray(raw.processedLogIds) ? raw.processedLogIds.slice(-600) : [];
+      base.processedOunIds = Array.isArray(raw.processedOunIds) ? raw.processedOunIds.slice(-600) : [];
+      Object.keys(RANK_MASTERY_CONFIG).forEach(id => {
+        const f = raw.forms && raw.forms[id];
+        if (f && typeof f === 'object') {
+          base.forms[id] = {
+            pts: Math.max(0, Math.round(Number(f.pts) || 0)),
+            heavy: Math.max(0, parseInt(f.heavy, 10) || 0),
+            oun: Math.max(0, parseInt(f.oun, 10) || 0),
+            stageIdx: Math.min(3, Math.max(0, parseInt(f.stageIdx, 10) || 0))
+          };
+        }
+      });
+      return base;
+    }
+
+    function restoreMasteryFromStorage() {
+      if (!state) return;
+      if (!state.rankMastery || Number(state.rankMastery.version) !== MASTERY_SCHEMA_VERSION) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.rankMastery && Number(parsed.rankMastery.version) === MASTERY_SCHEMA_VERSION) {
+              state.rankMastery = normalizeRankMastery(parsed.rankMastery);
+            }
+          }
+        } catch (_) { }
+      }
+      state.rankMastery = normalizeRankMastery(state.rankMastery);
+    }
+
+    function getLogFingerprintForMastery(log, idx) {
+      return String(log?.id || log?.isoDate || `${log?.date || ''}_${log?.name || ''}_${idx}`);
+    }
+
+    function getOunFingerprintForMastery(entry, idx) {
+      return String(entry?.id || entry?.isoDate || `${entry?.date || ''}_${entry?.score || ''}_${idx}`);
+    }
+
+    function getMasteryLogGrade(log) {
+      if (log && log.reward && log.reward.grade) return log.reward.grade;
+      if (typeof getLogReward === 'function') {
+        const rw = getLogReward(log);
+        if (rw && rw.grade) return rw.grade;
+      }
+      return 'B';
+    }
+
+    function parseMasteryTimestamp(item, fallbackOrder) {
+      if (item && item.isoDate) {
+        const ts = Date.parse(item.isoDate);
+        if (!Number.isNaN(ts)) return ts;
+      }
+      if (item && typeof item.date === 'string') {
+        const m = item.date.match(/(\d{2})\.(\d{2})\.(\d{4})(?:.*?(\d{2}):(\d{2}))?/);
+        if (m) {
+          const ts = new Date(
+            parseInt(m[3], 10),
+            parseInt(m[2], 10) - 1,
+            parseInt(m[1], 10),
+            parseInt(m[4] || '12', 10),
+            parseInt(m[5] || '0', 10)
+          ).getTime();
+          if (!Number.isNaN(ts)) return ts;
+        }
+      }
+      return fallbackOrder;
+    }
+
+    function getFormMasteryStatus(formId, rmObj = null) {
+      const cfg = RANK_MASTERY_CONFIG[formId];
+      if (!cfg) return null;
+      const rm = rmObj || state.rankMastery || createEmptyRankMastery();
+      const data = (rm.forms && rm.forms[formId]) || { pts: 0, heavy: 0, oun: 0, stageIdx: 0 };
+
+      const pts = Math.max(0, Math.round(Number(data.pts) || 0));
+      const heavy = Math.max(0, parseInt(data.heavy, 10) || 0);
+      const oun = Math.max(0, parseInt(data.oun, 10) || 0);
+
+      const ptsRatio = Math.min(1, pts / cfg.maxPts);
+      const heavyRatio = cfg.reqHeavy > 0 ? Math.min(1, heavy / cfg.reqHeavy) : 1;
+      const ounRatio = cfg.reqOun > 0 ? Math.min(1, oun / cfg.reqOun) : 1;
+
+      const ptsDone = pts >= cfg.maxPts;
+      const heavyDone = heavy >= cfg.reqHeavy;
+      const ounDone = oun >= cfg.reqOun;
+      const isMastered = ptsDone && heavyDone && ounDone;
+
+      const pct = isMastered
+        ? 100
+        : Math.min(99, Math.round((ptsRatio * 0.50 + heavyRatio * 0.30 + ounRatio * 0.20) * 100));
+
+      let stageIdx = 0;
+      if (isMastered) stageIdx = 3;
+      else if (pct >= 65) stageIdx = 2;
+      else if (pct >= 30) stageIdx = 1;
+
+      return {
+        formId,
+        pts,
+        maxPts: cfg.maxPts,
+        ptsDone,
+        heavy,
+        reqHeavy: cfg.reqHeavy,
+        heavyDone,
+        oun,
+        reqOun: cfg.reqOun,
+        ounDone,
+        pct,
+        isMastered,
+        stageIdx,
+        stageName: cfg.stages[stageIdx],
+        finalStageName: cfg.stages[3],
+        stages: cfg.stages,
+        bonusPct: cfg.bonusPct
+      };
+    }
+
+    // Chronologiczna synchronizacja Mistrzostwa ze wszystkimi zalogowanymi treningami i testami OUN
+    function syncMasteryFromHistory(showFeedback = false) {
+      if (_isSyncingMastery || !state) return;
+      _isSyncingMastery = true;
+      let syncedLogs = 0;
+      let syncedOuns = 0;
+      let highestTargetId = 'base';
+
+      try {
+        const rm = createEmptyRankMastery();
+        rm.initialized = true;
+        state.rankMastery = rm;
+
+        const statsSnapshot = getFullEvaluation(state).stats;
+        const logs = Array.isArray(state.logs) ? state.logs : [];
+        const ouns = Array.isArray(state.ounChecks) ? state.ounChecks : [];
+
+        const timeline = [];
+        logs.forEach((log, idx) => {
+          timeline.push({
+            kind: 'log',
+            item: log,
+            fp: getLogFingerprintForMastery(log, idx),
+            ts: parseMasteryTimestamp(log, (logs.length - idx) * 1000)
+          });
+        });
+        ouns.forEach((entry, idx) => {
+          timeline.push({
+            kind: 'oun',
+            item: entry,
+            fp: getOunFingerprintForMastery(entry, idx),
+            ts: parseMasteryTimestamp(entry, (ouns.length - idx) * 1000 + 500)
+          });
+        });
+
+        timeline.sort((a, b) => a.ts - b.ts);
+
+        let targetIdx = 0;
+        const advanceIfMasteredAndUnlocked = () => {
+          while (targetIdx < TRANSFORMATIONS.length - 1) {
+            const curId = TRANSFORMATIONS[targetIdx].id;
+            const curSt = getFormMasteryStatus(curId, rm);
+            if (!curSt || !curSt.isMastered) break;
+            const nextTrans = TRANSFORMATIONS[targetIdx + 1];
+            if (evaluateTransformation(nextTrans, statsSnapshot).unlocked) {
+              targetIdx += 1;
+            } else {
+              break;
+            }
+          }
+        };
+
+        timeline.forEach(evItem => {
+          advanceIfMasteredAndUnlocked();
+          const curId = TRANSFORMATIONS[targetIdx].id;
+          const curSt = getFormMasteryStatus(curId, rm);
+
+          if (evItem.kind === 'log') {
+            rm.processedLogIds.push(evItem.fp);
+            syncedLogs += 1;
+            if (curSt && !curSt.isMastered) {
+              const grade = getMasteryLogGrade(evItem.item);
+              const pts = MASTERY_GRADE_POINTS[grade] ?? 8;
+              rm.forms[curId].pts += pts;
+              if (MASTERY_HEAVY_GRADES.has(grade)) {
+                rm.forms[curId].heavy += 1;
+              }
+              rm.forms[curId].stageIdx = getFormMasteryStatus(curId, rm).stageIdx;
+            }
+          } else {
+            rm.processedOunIds.push(evItem.fp);
+            syncedOuns += 1;
+            if (curSt && !curSt.isMastered) {
+              const score = Number(evItem.item?.score) || 0;
+              if (score >= MASTERY_MIN_OUN_SCORE) {
+                rm.forms[curId].pts += 10;
+                rm.forms[curId].oun += 1;
+              } else {
+                rm.forms[curId].pts += 3;
+              }
+              rm.forms[curId].stageIdx = getFormMasteryStatus(curId, rm).stageIdx;
+            }
+          }
+        });
+
+        advanceIfMasteredAndUnlocked();
+        highestTargetId = TRANSFORMATIONS[targetIdx].id;
+
+        if (rm.processedLogIds.length > 600) rm.processedLogIds = rm.processedLogIds.slice(-600);
+        if (rm.processedOunIds.length > 600) rm.processedOunIds = rm.processedOunIds.slice(-600);
+
+        _origSaveStateMastery();
+      } finally {
+        _isSyncingMastery = false;
+      }
+
+      checkNewTransformationUnlocks(true);
+      if (showFeedback) {
+        renderAll();
+        const st = getFormMasteryStatus(highestTargetId);
+        showToast(
+          `🔄 Zsynchronizowano Mistrzostwo z historią (${syncedLogs} treningów, ${syncedOuns} testów OUN) → ${st ? `${st.stageName} (${st.pct}%)` : 'gotowe'}!`,
+          'gold'
+        );
+      }
+    }
+
+    function ensureMasteryHardcoreInit() {
+      restoreMasteryFromStorage();
+      if (!state.rankMastery.initialized) {
+        syncMasteryFromHistory(false);
+      }
+    }
+
+    function triggerMasteryAwakening(trans, status) {
+      let overlay = document.getElementById('awakeningOverlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'awakeningOverlay';
+        overlay.className = 'awakening-overlay';
+        overlay.onclick = (e) => { if (e.target === overlay) closeTransformationAwakening(); };
+        document.body.appendChild(overlay);
+      }
+
+      if (overlay.classList.contains('open')) {
+        showToast(`👑 PEŁNE MISTRZOSTWO: ${status.finalStageName} (+${status.bonusPct}% XP/PL)!`, 'gold');
+        return;
+      }
+
+      overlay.style.setProperty('--aw-color', trans.color);
+      overlay.style.setProperty('--aw-secondary', trans.secondary);
+      overlay.style.setProperty('--aw-glow', trans.glow);
+      overlay.style.setProperty('--aw-bg', trans.bg);
+
+      overlay.innerHTML = `
+        <div class="awakening-card">
+          <div class="awakening-ring">${trans.icon}</div>
+          <span class="badge badge-gold">👑 PEŁNE MISTRZOSTWO FORMY (100%) 👑</span>
+          <h2 class="awakening-title">${esc(status.finalStageName)}</h2>
+          <p class="awakening-quote">„Opanowałeś formę ${esc(trans.name)} w 100%. Brama mistrzostwa do kolejnej transformacji stoi otworem!”</p>
+          <div class="awakening-metrics">
+            <div class="awakening-metric-box">
+              <span>EKONOMIA KI</span>
+              <strong style="color:var(--scouter-neon);">+${status.bonusPct}% XP/PL</strong>
+            </div>
+            <div class="awakening-metric-box">
+              <span>CIĘŻKIE SESJE</span>
+              <strong style="color:var(--orange-bright);">${status.heavy}/${status.reqHeavy}</strong>
+            </div>
+            <div class="awakening-metric-box">
+              <span>KONTROLA OUN</span>
+              <strong style="color:var(--cyan);">${status.oun}/${status.reqOun}</strong>
+            </div>
+          </div>
+          <button type="button" class="btn btn-lg btn-orange" style="width:100%;" onclick="closeTransformationAwakening()">
+            🔥 KONTYNUUJ DROGĘ WOJOWNIKA
+          </button>
+        </div>
+      `;
+      overlay.classList.add('open');
+    }
+
+    function syncMasteryFromNewEntries(allowFeedback = true) {
+      if (_isSyncingMastery || !state) return;
+      restoreMasteryFromStorage();
+      if (!state.rankMastery.initialized) {
+        syncMasteryFromHistory(false);
+        return;
+      }
+
+      _isSyncingMastery = true;
+      try {
+        const rm = state.rankMastery;
+        const activeId = state.activeTransformationId || 'base';
+        const cfg = RANK_MASTERY_CONFIG[activeId];
+        if (!cfg) return;
+
+        const processedLogs = new Set(rm.processedLogIds);
+        const processedOuns = new Set(rm.processedOunIds);
+        const prevStatus = getFormMasteryStatus(activeId, rm);
+
+        let gainedPts = 0;
+        let gainedHeavy = 0;
+        let gainedOun = 0;
+        let lowOunWarning = false;
+
+        // 1. Nowe sesje treningowe
+        (state.logs || []).forEach((log, idx) => {
+          const fp = getLogFingerprintForMastery(log, idx);
+          if (processedLogs.has(fp)) return;
+          processedLogs.add(fp);
+          rm.processedLogIds.push(fp);
+
+          const currStatus = getFormMasteryStatus(activeId, rm);
+          if (currStatus.isMastered) {
+            if (log.reward && !log.reward.masteryBonusApplied) {
+              const mult = 1 + cfg.bonusPct / 100;
+              log.reward.pl = Math.round((Number(log.reward.pl) || 0) * mult);
+              if (log.reward.xp) {
+                STAT_KEYS.forEach(k => {
+                  log.reward.xp[k] = Math.round((Number(log.reward.xp[k]) || 0) * mult);
+                });
+                log.reward.totalXp = STAT_KEYS.reduce((a, k) => a + (log.reward.xp[k] || 0), 0);
+              }
+              log.reward.masteryBonusApplied = cfg.bonusPct;
+            }
+          } else {
+            const grade = getMasteryLogGrade(log);
+            const pts = MASTERY_GRADE_POINTS[grade] ?? 8;
+            rm.forms[activeId].pts += pts;
+            gainedPts += pts;
+            if (MASTERY_HEAVY_GRADES.has(grade)) {
+              rm.forms[activeId].heavy += 1;
+              gainedHeavy += 1;
+            }
+          }
+        });
+
+        // 2. Nowe testy gotowości OUN (kontrola wymaga wyniku >= 70%)
+        (state.ounChecks || []).forEach((entry, idx) => {
+          const fp = getOunFingerprintForMastery(entry, idx);
+          if (processedOuns.has(fp)) return;
+          processedOuns.add(fp);
+          rm.processedOunIds.push(fp);
+
+          const currStatus = getFormMasteryStatus(activeId, rm);
+          if (currStatus.isMastered) return;
+
+          const score = Number(entry.score) || 0;
+          if (score >= MASTERY_MIN_OUN_SCORE) {
+            rm.forms[activeId].pts += 10;
+            rm.forms[activeId].oun += 1;
+            gainedPts += 10;
+            gainedOun += 1;
+          } else {
+            rm.forms[activeId].pts += 3;
+            gainedPts += 3;
+            lowOunWarning = true;
+          }
+        });
+
+        if (rm.processedLogIds.length > 600) rm.processedLogIds = rm.processedLogIds.slice(-600);
+        if (rm.processedOunIds.length > 600) rm.processedOunIds = rm.processedOunIds.slice(-600);
+
+        // 3. Powiadomienie o awansie etapu Mistrzostwa
+        if (gainedPts > 0 || gainedHeavy > 0 || gainedOun > 0) {
+          const nextStatus = getFormMasteryStatus(activeId, rm);
+          rm.forms[activeId].stageIdx = nextStatus.stageIdx;
+          const trans = TRANSFORMATIONS.find(t => t.id === activeId);
+
+          if (allowFeedback && trans && prevStatus && nextStatus.stageIdx > prevStatus.stageIdx) {
+            if (nextStatus.isMastered) {
+              setTimeout(() => triggerMasteryAwakening(trans, nextStatus), 300);
+            } else {
+              setTimeout(() => {
+                showToast(`🔥 AWANS MISTRZOSTWA: ${trans.icon} ${nextStatus.stageName} (${nextStatus.pct}%)!`, 'gold');
+              }, 850);
+            }
+          } else if (allowFeedback && lowOunWarning) {
+            setTimeout(() => {
+              showToast(`⚠️ OUN poniżej ${MASTERY_MIN_OUN_SCORE}% — regeneracja za niska, aby zaliczyć test Kontroli Mistrzostwa.`, 'orange');
+            }, 900);
+          }
+        }
+      } finally {
+        _isSyncingMastery = false;
+      }
+    }
+
+    function requestResetAllMastery() {
+      openConfirmModal(
+        '↺ Reset Mistrzostwa Rang',
+        'Czy na pewno chcesz wyzerować postęp Mistrzostwa do 0% (zawsze możesz później ponownie kliknąć „Synchronizuj z historią”)?',
+        'Wyzeruj Mistrzostwo',
+        () => {
+          state.rankMastery = createEmptyRankMastery();
+          state.rankMastery.initialized = true;
+          state.rankMastery.processedLogIds = (state.logs || []).map((l, i) => getLogFingerprintForMastery(l, i)).slice(-600);
+          state.rankMastery.processedOunIds = (state.ounChecks || []).map((c, i) => getOunFingerprintForMastery(c, i)).slice(-600);
+          saveState();
+          checkNewTransformationUnlocks(true);
+          renderAll();
+          showToast('↺ Wyzerowano Mistrzostwo Rang — startujesz od 0% w Formie Bazowej.', 'orange');
+        }
+      );
+    }
+
+    // Podpięcie pod normalizeState oraz saveState
+    const _origNormalizeStateMastery = normalizeState;
+    normalizeState = function (raw) {
+      const normalized = _origNormalizeStateMastery(raw);
+      normalized.rankMastery = normalizeRankMastery(raw?.rankMastery);
+      return normalized;
+    };
+
+    const _origSaveStateMastery = saveState;
+    saveState = function () {
+      syncMasteryFromNewEntries(true);
+      _origSaveStateMastery();
+    };
+
+    // Ścisła kaskadowa brama w evaluateTransformation
+    const _origEvaluateTransformationMastery = evaluateTransformation;
+    evaluateTransformation = function (trans, statsObj) {
+      const res = _origEvaluateTransformationMastery(trans, statsObj);
+      const idx = TRANSFORMATIONS.findIndex(t => t.id === trans.id);
+      if (idx <= 0) {
+        return { ...res, masteryGate: { required: false, met: true, pct: 100 } };
+      }
+
+      const rm = state?.rankMastery || createEmptyRankMastery();
+      const prevTrans = TRANSFORMATIONS[idx - 1];
+      const prevEval = evaluateTransformation(prevTrans, statsObj);
+      const prevMastery = getFormMasteryStatus(prevTrans.id, rm);
+
+      const prevUnlocked = Boolean(prevEval.unlocked);
+      const prevMastered = Boolean(prevMastery && prevMastery.isMastered);
+      const gateMet = prevUnlocked && prevMastered;
+      const gatePct = prevUnlocked ? prevMastery.pct : Math.round(prevMastery.pct * 0.5);
+
+      const unlocked = Boolean(res.unlocked && gateMet);
+      const baseActiveCount = (res.checks || []).filter(c => c.req > 0).length || 1;
+      let pct = Math.round(((res.pct * baseActiveCount) + gatePct) / (baseActiveCount + 1));
+      if (!unlocked && pct >= 100) pct = 99;
+
+      const missingList = [...(res.missingList || [])];
+      if (!prevUnlocked) {
+        missingList.push(`Najpierw odblokuj ${prevTrans.short} i wbij 100% ${prevMastery.finalStageName}`);
+      } else if (!prevMastered) {
+        const lacks = [];
+        if (!prevMastery.ptsDone) lacks.push(`pkt ${prevMastery.pts}/${prevMastery.maxPts}`);
+        if (!prevMastery.heavyDone) lacks.push(`ciężkie A/S/S+ ${prevMastery.heavy}/${prevMastery.reqHeavy}`);
+        if (!prevMastery.ounDone) lacks.push(`OUN ≥70% ${prevMastery.oun}/${prevMastery.reqOun}`);
+        missingList.push(`100% ${prevMastery.finalStageName} (${lacks.join(', ')})`);
+      }
+
+      return {
+        ...res,
+        unlocked,
+        pct,
+        missingList,
+        masteryGate: {
+          required: true,
+          met: gateMet,
+          prevUnlocked,
+          prevMastered,
+          prevId: prevTrans.id,
+          prevName: prevTrans.name,
+          prevShort: prevTrans.short,
+          prevIcon: prevTrans.icon,
+          prevStatus: prevMastery,
+          pct: gatePct
+        }
+      };
+    };
+
+    // 1. Pasek Mistrzostwa w Scouter HUD
+    const _origRenderHudMastery = renderHud;
+    renderHud = function (ev) {
+      ensureMasteryHardcoreInit();
+      _origRenderHudMastery(ev);
+      injectMasteryStyles();
+
+      const grid = document.getElementById('coreStatsGrid');
+      if (!grid || !grid.parentElement) return;
+
+      let strip = document.getElementById('hudMasteryStrip');
+      if (!strip) {
+        strip = document.createElement('div');
+        strip.id = 'hudMasteryStrip';
+        strip.className = 'mastery-hud-strip';
+        grid.parentElement.insertBefore(strip, grid);
+      }
+
+      const activeId = state.activeTransformationId || 'base';
+      const activeTrans = TRANSFORMATIONS.find(t => t.id === activeId) || TRANSFORMATIONS[0];
+      const st = getFormMasteryStatus(activeId);
+      if (!st) return;
+
+      strip.style.setProperty('--m-color', activeTrans.color);
+      strip.style.setProperty('--m-glow', activeTrans.glow);
+      strip.style.setProperty('--m-bg', activeTrans.bg);
+
+      strip.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            <span style="font-size:1.05rem;">${activeTrans.icon}</span>
+            <strong style="font-family:var(--font-display); font-size:0.9rem; color:${activeTrans.color}; letter-spacing:0.03em; text-transform:uppercase;">${esc(st.stageName)}</strong>
+            <span class="badge ${st.isMastered ? 'badge-gold' : 'badge-purple'}">${st.isMastered ? `👑 OPANOWANA (+${st.bonusPct}% XP/PL)` : `MISTRZOSTWO ETAP ${st.stageIdx + 1}/4`}</span>
+          </div>
+          <div style="font-family:var(--font-mono); font-size:0.74rem; color:var(--text-secondary);">
+            Postęp: <strong style="color:${activeTrans.color};">${st.pct}%</strong>
+          </div>
+        </div>
+        <div class="progress-track" style="height:6px;">
+          <div class="progress-fill" style="width:${st.pct}%; background:linear-gradient(90deg, ${activeTrans.color}, ${activeTrans.secondary}); box-shadow:0 0 12px ${activeTrans.glow};"></div>
+        </div>
+        <div class="mastery-pillars">
+          <span class="mastery-pillar ${st.ptsDone ? 'done' : ''}">${st.ptsDone ? '✅' : '🔥'} Pkt: ${st.pts}/${st.maxPts}</span>
+          <span class="mastery-pillar ${st.heavyDone ? 'done' : ''}">${st.heavyDone ? '✅' : '⚡'} Ciężkie (A/S/S+): ${st.heavy}/${st.reqHeavy}</span>
+          <span class="mastery-pillar ${st.ounDone ? 'done' : ''}">${st.ounDone ? '✅' : '🧠'} OUN ≥${MASTERY_MIN_OUN_SCORE}%: ${st.oun}/${st.reqOun}</span>
+        </div>
+        <div class="mastery-pips">
+          ${st.stages.map((label, idx) => `
+            <div class="mastery-pip ${idx === st.stageIdx ? 'current' : idx < st.stageIdx ? 'reached' : ''}" title="${esc(label)}">
+              ${idx < st.stageIdx ? '✓ ' : idx === st.stageIdx ? '⚡ ' : ''}${esc(label)}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    };
+
+    // 2. Zakładka Transformacje — bramy + przycisk ponownej synchronizacji z historią
+    const _origRenderTransformationsMastery = renderTransformations;
+    renderTransformations = function (ev) {
+      ensureMasteryHardcoreInit();
+      injectMasteryStyles();
+      _origRenderTransformationsMastery(ev);
+
+      const grid = document.getElementById('transformationsGrid');
+      if (!grid || !grid.parentElement) return;
+
+      const oldTrial = document.getElementById('masteryTrialControlCard');
+      if (oldTrial) oldTrial.remove();
+
+      let infoCard = document.getElementById('masteryHardcoreInfoCard');
+      if (!infoCard) {
+        infoCard = document.createElement('div');
+        infoCard.id = 'masteryHardcoreInfoCard';
+        infoCard.className = 'card-deep';
+        infoCard.style.cssText = 'margin-bottom:14px; border-color:rgba(255, 107, 0, 0.45); background:linear-gradient(135deg, rgba(255, 107, 0, 0.08), var(--bg-card-deep));';
+        grid.parentElement.insertBefore(infoCard, grid);
+      }
+
+      infoCard.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:0.86rem; color:var(--orange-bright);">🔒 Zasada Hardcore Mistrzostwa (100% poprzedniej rangi)</strong>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:3px; line-height:1.45;">
+              Każda kolejna transformacja wymaga <strong>pełnego opanowania poprzedniej formy</strong> (Punkty + Ciężkie sesje <strong>A/S/S+</strong> + Kontrola <strong>OUN ≥${MASTERY_MIN_OUN_SCORE}%</strong>).
+              Punktacja sesji: <code>C +3</code> • <code>B +8</code> • <code>A +15</code> • <code>S +22</code> • <code>S+ +30</code>.
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs btn-cyan" onclick="syncMasteryFromHistory(true)">🔄 Synchronizuj z historią</button>
+            <button type="button" class="btn btn-xs btn-danger" onclick="requestResetAllMastery()">↺ Reset</button>
+          </div>
+        </div>
+      `;
+
+      const cards = grid.querySelectorAll(':scope > article.transform-card');
+      ev.transformations.forEach((t, idx) => {
+        const card = cards[idx];
+        const body = card && card.children[0];
+        if (!body) return;
+
+        const gate = t.eval.masteryGate;
+        if (gate && gate.required && !t.eval.unlocked) {
+          const ps = gate.prevStatus;
+          const gateEl = document.createElement('div');
+          gateEl.className = 'mastery-gate-box';
+          const statusLabel = !gate.prevUnlocked
+            ? `🔒 NAJPIERW ODBLOKUJ ${gate.prevShort}`
+            : gate.met ? '✅ 100% OPANOWANA' : `${ps.pct}%`;
+
+          gateEl.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; font-family:var(--font-mono); font-size:0.68rem;">
+              <span style="color:var(--gold); font-weight:800;">👑 BRAMA MISTRZOSTWA: ${esc(ps.finalStageName.toUpperCase())}</span>
+              <span style="color:${gate.met ? '#86efac' : '#fca5a5'}; font-weight:800;">${esc(statusLabel)}</span>
+            </div>
+            <div class="req-item ${gate.met ? 'met' : 'miss'} full-row">
+              <span>${gate.met ? '✅' : '❌'} ${!gate.prevUnlocked
+              ? `Wymaga najpierw odblokowania ${esc(gate.prevName)} i wbicia 100% ${esc(ps.finalStageName)}`
+              : `${esc(ps.stageName)} → ${esc(ps.finalStageName)} • Pkt ${ps.pts}/${ps.maxPts} • A/S/S+ ${ps.heavy}/${ps.reqHeavy} • OUN ≥${MASTERY_MIN_OUN_SCORE}% ${ps.oun}/${ps.reqOun}`
+            }</span>
+            </div>
+          `;
+          body.appendChild(gateEl);
+        }
+
+        const st = getFormMasteryStatus(t.id);
+        if (st && t.eval.unlocked) {
+          const box = document.createElement('div');
+          box.className = 'mastery-card-box';
+          box.style.setProperty('--m-color', t.color);
+          box.style.setProperty('--m-glow', t.glow);
+          box.style.setProperty('--m-bg', t.bg);
+          box.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:5px;">
+              <span style="font-family:var(--font-mono); font-size:0.7rem; font-weight:800; color:${t.color};">🔥 MISTRZOSTWO: ${esc(st.stageName.toUpperCase())}</span>
+              <span class="badge ${st.isMastered ? 'badge-gold' : 'badge-cyan'}">${st.isMastered ? `👑 100% (+${st.bonusPct}% XP/PL)` : `${st.pct}%`}</span>
+            </div>
+            <div class="progress-track" style="height:6px;">
+              <div class="progress-fill" style="width:${st.pct}%; background:linear-gradient(90deg, ${t.color}, ${t.secondary});"></div>
+            </div>
+            <div class="mastery-pillars">
+              <span class="mastery-pillar ${st.ptsDone ? 'done' : ''}">${st.ptsDone ? '✅' : '🔥'} Pkt: ${st.pts}/${st.maxPts}</span>
+              <span class="mastery-pillar ${st.heavyDone ? 'done' : ''}">${st.heavyDone ? '✅' : '⚡'} A/S/S+: ${st.heavy}/${st.reqHeavy}</span>
+              <span class="mastery-pillar ${st.ounDone ? 'done' : ''}">${st.ounDone ? '✅' : '🧠'} OUN ≥${MASTERY_MIN_OUN_SCORE}%: ${st.oun}/${st.reqOun}</span>
+            </div>
+            <div class="mastery-pips">
+              ${st.stages.map((label, sIdx) => `
+                <div class="mastery-pip ${sIdx === st.stageIdx ? 'current' : sIdx < st.stageIdx ? 'reached' : ''}" title="${esc(label)}">
+                  ${sIdx < st.stageIdx ? '✓ ' : sIdx === st.stageIdx ? '⚡ ' : ''}${esc(label)}
+                </div>
+              `).join('')}
+            </div>
+            ${!st.isMastered ? `<div style="font-size:0.71rem; color:var(--text-muted); margin-top:6px;">Aktywuj tę aurę w HUD i zalicz wszystkie 3 filary, aby odblokować <strong>${esc(st.finalStageName)}</strong> i otworzyć drogę do następnej rangi.</div>` : ''}
+          `;
+          body.appendChild(box);
+        }
+      });
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      injectMasteryStyles();
+      ensureMasteryHardcoreInit();
+      checkNewTransformationUnlocks(true);
+      renderAll();
+    });
+    // =========================================================================
+    // 10Q. PROTOKÓŁ SAJANIN ELITE — REKALIBRACJA WSZYSTKICH RANG (KAIOKEN -> UI)
+    // =========================================================================
+    const ELITE_SAIYAN_RANKS = {
+      kaioken: {
+        desc: 'Pierwszy realny sprawdzian kompletności. Wymaga 12 000 PL, 20 sesji, 2 skilli poz. 3+, solidnych bojów i 100% Formy Bazowej.',
+        req: { STR: 16, AGI: 15, END: 14, CNS: 16, SPI: 15, minSkill: 3, minSkillCount: 2, allowedTrees: null, minLogs: 20, minPl: 12000 },
+        strength: { squat: 1.25, bench: 1.05, deadlift: 1.50, sprint100m: 13.00, weightedPullups: 0.25, weightedDips: 0.35 }
+      },
+      ssj: {
+        desc: 'Elitarna hybryda siłowo-szybkościowa. 22 000 PL, 60 sesji, 2 skille poz. 5+, sprint ≤11.90 s, ciężki streetlifting i 100% Kaioken ×10.',
+        req: { STR: 26, AGI: 25, END: 22, CNS: 26, SPI: 25, minSkill: 5, minSkillCount: 2, allowedTrees: null, minLogs: 60, minPl: 22000 },
+        strength: { squat: 1.65, bench: 1.40, deadlift: 2.00, sprint100m: 11.90, weightedPullups: 0.60, weightedDips: 0.85 }
+      },
+      ssj2: {
+        desc: 'Wyładowania mocy i żelazna wszechstronność. 35 000 PL, 120 sesji, 3 skille poz. 6+, sprint ≤11.55 s i 100% Full Power SSJ.',
+        req: { STR: 38, AGI: 36, END: 32, CNS: 38, SPI: 36, minSkill: 6, minSkillCount: 3, allowedTrees: null, minLogs: 120, minPl: 35000 },
+        strength: { squat: 1.95, bench: 1.60, deadlift: 2.30, sprint100m: 11.55, weightedPullups: 0.75, weightedDips: 1.05 }
+      },
+      ssj3: {
+        desc: 'Potężna burza Ki. 52 000 PL, 200 sesji, 3 skille poz. 7+, przysiad 2.2× BW, martwy 2.6× BW, sprint ≤11.25 s i 100% SSJ2 Mastered.',
+        req: { STR: 52, AGI: 48, END: 44, CNS: 50, SPI: 48, minSkill: 7, minSkillCount: 3, allowedTrees: null, minLogs: 200, minPl: 52000 },
+        strength: { squat: 2.20, bench: 1.75, deadlift: 2.60, sprint100m: 11.25, weightedPullups: 0.90, weightedDips: 1.20 }
+      },
+      ssjg: {
+        desc: 'Boska szkarłatna Ki. 75 000 PL, 320 sesji, 4 skille poz. 8+, podciąganie +105% BW, sprint ≤11.00 s i 100% SSJ3 Stabilny.',
+        req: { STR: 66, AGI: 62, END: 58, CNS: 64, SPI: 62, minSkill: 8, minSkillCount: 4, allowedTrees: null, minLogs: 320, minPl: 75000 },
+        strength: { squat: 2.45, bench: 1.90, deadlift: 2.85, sprint100m: 11.00, weightedPullups: 1.05, weightedDips: 1.35 }
+      },
+      ssjb: {
+        desc: 'Absolutna kontrola boskiej siły. 105 000 PL, 460 sesji, 5 skilli poz. 9+, martwy 3.1× BW, sprint ≤10.75 s i 100% SSJ God.',
+        req: { STR: 82, AGI: 78, END: 72, CNS: 80, SPI: 78, minSkill: 9, minSkillCount: 5, allowedTrees: null, minLogs: 460, minPl: 105000 },
+        strength: { squat: 2.70, bench: 2.05, deadlift: 3.10, sprint100m: 10.75, weightedPullups: 1.15, weightedDips: 1.50 }
+      },
+      ui: {
+        desc: 'Szczyt ludzkich możliwości. 145 000 PL, 650 sesji, 6 skilli poz. 10, przysiad 3× BW, dipy +165% BW, sprint ≤10.50 s i 100% SSJ Blue Evolved.',
+        req: { STR: 100, AGI: 100, END: 95, CNS: 100, SPI: 95, minSkill: 10, minSkillCount: 6, allowedTrees: null, minLogs: 650, minPl: 145000 },
+        strength: { squat: 3.00, bench: 2.25, deadlift: 3.35, sprint100m: 10.50, weightedPullups: 1.30, weightedDips: 1.65 }
+      }
+    };
+
+    if (Array.isArray(TRANSFORMATIONS)) {
+      TRANSFORMATIONS.forEach(t => {
+        const cfg = ELITE_SAIYAN_RANKS[t.id];
+        if (!cfg) return;
+        t.desc = cfg.desc;
+        t.req = { ...t.req, ...cfg.req };
+      });
+    }
+
+    if (typeof STRENGTH_RANK_GATES !== 'undefined' && STRENGTH_RANK_GATES) {
+      Object.keys(ELITE_SAIYAN_RANKS).forEach(id => {
+        STRENGTH_RANK_GATES[id] = { ...ELITE_SAIYAN_RANKS[id].strength };
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkNewTransformationUnlocks(true);
+      renderAll();
+    });
 
   </script>
+
 </body>
 
 </html>
